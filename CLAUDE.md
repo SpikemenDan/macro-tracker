@@ -5,7 +5,7 @@ sheet. It may later become an app for any college, with a year-end "Food Wrapped
 
 ## Commands
 
-- Run: `python -m macro_tracker <menu|targets|log|today>` (see README.md)
+- Run: `python -m macro_tracker <command>` (commands are in README.md)
 - Set up tests: `pip install -e ".[dev]"`, in a virtual environment
 - Test: `python -m pytest`
 
@@ -14,8 +14,11 @@ sheet. It may later become an app for any college, with a year-end "Food Wrapped
 - `macro_tracker/purdue_api.py`: API client. `parse_menu` and `parse_nutrition`
   are pure; `fetch_*` do the network calls. `Nutrition.scaled(servings)`.
 - `macro_tracker/targets.py`: calorie and macro targets
-- `macro_tracker/log.py`: SQLite log at `~/.purdue_macro_tracker.db`.
-  `day_totals(day)`, and `top_locations(year)`, the seed for Food Wrapped.
+- `macro_tracker/plan.py`: weekday/weekend plan and protein ratio needed
+- `macro_tracker/presets.py`: reads the sheet's presets tab from CSV
+- `macro_tracker/log.py`: all SQLite storage, at `~/.purdue_macro_tracker.db`:
+  food log, weigh-ins, plan, presets. `day_totals(day)`, `history()`, and
+  `top_locations(year)`, the seed for Food Wrapped.
 - `macro_tracker/cli.py`: argument parsing and printing only
 - `tests/fixtures/`: real API responses, trimmed
 
@@ -24,7 +27,8 @@ sheet. It may later become an app for any college, with a year-end "Food Wrapped
 - Runtime code uses the standard library only. pytest is the only dev dependency.
 - Keep parsing separate from network calls, and tests offline. `tests/conftest.py`
   blocks the network and points the log at a temporary file.
-- Never commit a `.db` file: it is someone's personal food log.
+- The repo is public. Never commit a `.db` or `.csv` file, or the owner's own
+  calories, weights or foods. Use made-up numbers in tests and docs.
 
 ## Purdue menu API
 
@@ -50,7 +54,9 @@ Things to know:
 - Item names can have trailing spaces, and an item's own name can differ from
   its name on the menu.
 
-## Target formula
+## Target formula (`targets`)
+
+A calculator only. `today` uses the saved plan, not this.
 
 Inputs in pounds and inches. Mifflin-St Jeor BMR × activity (sedentary 1.2, light
 1.375, moderate 1.55, active 1.725, very_active 1.9) + goal (cut −500, maintain 0,
@@ -62,14 +68,27 @@ One row per item eaten: day, location, meal, item, servings, macros. Macros are
 stored as eaten (already × servings), so history survives menu changes.
 `top_locations` ranks by visits, meaning distinct day + meal pairs.
 
-## Next
+A preset entry has `item_id` "preset" and may have an empty location, which
+`top_locations` ignores. The sheet has no sugar or sodium, so those are stored as
+0 for presets but really mean unknown.
 
-Match the columns and logic of the owner's Excel macro sheet (not yet provided).
+## The owner's macro sheet
+
+The tracker follows its logic (Google Sheets, checked 2026-12-19):
+
+- Column order is calories, fat, carbs, fiber, protein. Totals = per serving × servings.
+- Plan: separate weekday and weekend calories. Fat is 30% and carbs 40% of
+  calories, at 9 and 4 cal/g. Protein and fiber are fixed grams.
+- Left = target − eaten.
+- Protein ratio = protein / calories × 100. Ratio needed = protein left / calories
+  left × 100, or 0 once protein is met. Unlike the sheet, the tracker says so when
+  calories run out with protein still short.
+- Weight lost = previous weigh-in − this one. Net = first weigh-in − this one.
+- Preset names repeat with different macros, so presets are identified by sheet row.
 
 ## Roadmap
 
-1. Day view: target vs eaten vs remaining
-2. "Best plate" suggestions from today's menu that fit the remaining macros
-3. Web or phone UI
-4. Food Wrapped
-5. Maybe: retail dining, other colleges, a workout tracker
+1. "Best plate" suggestions from today's menu that fit the remaining macros
+2. Web or phone UI
+3. Food Wrapped
+4. Maybe: retail dining, other colleges, a workout tracker

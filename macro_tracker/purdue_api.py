@@ -38,6 +38,11 @@ class Nutrition:
     sugar: float = 0.0
     sodium: float = 0.0
 
+    @property
+    def protein_ratio(self) -> float | None:
+        """Grams of protein per 100 calories, or None for a zero-calorie food."""
+        return self.protein / self.calories * 100 if self.calories > 0 else None
+
     def scaled(self, servings: float) -> Nutrition:
         """Macros for `servings` servings. serving_size still describes one."""
         return replace(self, **{f: getattr(self, f) * servings for f in MACRO_FIELDS})

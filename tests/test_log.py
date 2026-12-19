@@ -48,3 +48,24 @@ def test_top_locations_ranks_by_visits_within_year():
     top = log.top_locations(2026)
     assert [(t.location, t.visits, t.items) for t in top] == [("Wiley", 2, 2), ("Ford", 1, 3)]
     assert top[1].calories == pytest.approx(300)
+
+
+def test_top_locations_ignores_food_from_elsewhere():
+    log = FoodLog()
+    add(log, location="")
+    assert log.top_locations(2026) == []
+
+
+def test_history_matches_sheet_logic():
+    log = FoodLog()
+    add(log, day=date(2026, 1, 1))  # food before the first weigh-in
+    log.set_weight(date(2026, 1, 2), 150)
+    log.set_weight(date(2026, 1, 3), 151)
+    add(log, day=date(2026, 1, 4))  # no weigh-in
+    log.set_weight(date(2026, 1, 5), 148.5)
+    rows = log.history()
+    assert [(r.weight, r.lost, r.net_lost) for r in rows] == [
+        (None, None, None), (150, 0, 0), (151, -1, -1), (None, None, None), (148.5, 2.5, 1.5),
+    ]
+    assert rows[0].eaten.calories == 100
+    assert rows[1].eaten is None
