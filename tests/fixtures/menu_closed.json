@@ -1,0 +1,38 @@
+{
+  "Location": "Earhart",
+  "Date": "12/19/2026",
+  "IsPublished": true,
+  "Notes": "A dining court supervisor can provide allergen information for menu offerings not posted in the app.",
+  "Meals": [
+    {
+      "ID": "841a55f1-4132-4659-995b-94df57a1cc5d",
+      "Name": "Breakfast",
+      "Order": 0,
+      "Status": "Closed",
+      "Type": "Breakfast",
+      "Hours": null,
+      "Notes": null,
+      "Stations": []
+    },
+    {
+      "ID": "771dc08c-f0cd-4911-85ee-7a6362432a7b",
+      "Name": "Lunch",
+      "Order": 1,
+      "Status": "Closed",
+      "Type": "Lunch",
+      "Hours": null,
+      "Notes": null,
+      "Stations": []
+    },
+    {
+      "ID": "11efb4f1-75e8-49ba-bc03-04cbc0c2e223",
+      "Name": "Dinner",
+      "Order": 2,
+      "Status": "Closed",
+      "Type": "Dinner",
+      "Hours": null,
+      "Notes": null,
+      "Stations": []
+    }
+  ]
+}

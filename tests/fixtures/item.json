@@ -1,0 +1,105 @@
+{
+  "Nutrition": [
+    {
+      "Name": "Serving Size",
+      "LabelValue": "1/2 Cup",
+      "DailyValue": null,
+      "Ordinal": 0
+    },
+    {
+      "Name": "Calories",
+      "Value": 154.5441,
+      "LabelValue": "155",
+      "DailyValue": null,
+      "Ordinal": 1
+    },
+    {
+      "Name": "Calories from fat",
+      "LabelValue": "108",
+      "DailyValue": null,
+      "Ordinal": 2
+    },
+    {
+      "Name": "Total fat",
+      "Value": 12.2104,
+      "LabelValue": "12g",
+      "DailyValue": "19%",
+      "Ordinal": 3
+    },
+    {
+      "Name": "Saturated fat",
+      "Value": 2.297,
+      "LabelValue": "2.5g",
+      "DailyValue": "11%",
+      "Ordinal": 4
+    },
+    {
+      "Name": "Cholesterol",
+      "Value": 271.5109,
+      "LabelValue": "270mg",
+      "DailyValue": "91%",
+      "Ordinal": 5
+    },
+    {
+      "Name": "Sodium",
+      "Value": 376.7906,
+      "LabelValue": "380mg",
+      "DailyValue": "16%",
+      "Ordinal": 6
+    },
+    {
+      "Name": "Total Carbohydrate",
+      "Value": 2.2164,
+      "LabelValue": "2g",
+      "DailyValue": "1%",
+      "Ordinal": 7
+    },
+    {
+      "Name": "Sugar",
+      "Value": 0.0,
+      "LabelValue": "0g",
+      "DailyValue": null,
+      "Ordinal": 8
+    },
+    {
+      "Name": "Added Sugar",
+      "Value": 0.0,
+      "LabelValue": "0g",
+      "DailyValue": null,
+      "Ordinal": 9
+    },
+    {
+      "Name": "Dietary Fiber",
+      "Value": 0.0,
+      "LabelValue": "0g",
+      "DailyValue": "",
+      "Ordinal": 10
+    },
+    {
+      "Name": "Protein",
+      "Value": 11.082,
+      "LabelValue": "11g",
+      "DailyValue": "11%",
+      "Ordinal": 11
+    },
+    {
+      "Name": "Calcium",
+      "Value": 84.2238,
+      "LabelValue": null,
+      "DailyValue": "8%",
+      "Ordinal": 12
+    },
+    {
+      "Name": "Iron",
+      "Value": 1.1083,
+      "LabelValue": null,
+      "DailyValue": "6%",
+      "Ordinal": 13
+    }
+  ],
+  "Ingredients": "Scrambled Eggs (Whole Eggs, Reconstituted Nonfat Dry Milk, Egg Whites, Corn Oil, Salt, Xanthan Gum, Citric Acid, Natural Flavoring, Annatto (A Natural Color).), Canola Oil (Canola Oil With TBHQ And Citric Acid Added To Help Protect Flavor. Dimethylpolysiloxane, An Antifoaming Agent, Added.)",
+  "ID": "6c883ba0-e283-4086-ab01-e181a6615435",
+  "Name": "Scrambled Eggs",
+  "IsVegetarian": true,
+  "NutritionReady": true
+}

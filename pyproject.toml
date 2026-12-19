@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "purdue-macro-tracker"
+version = "0.1.0"
+description = "Macro tracker built on Purdue dining court data"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+macro-tracker = "macro_tracker.cli:main"
+
+[tool.setuptools]
+packages = ["macro_tracker"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,149 @@
+{
+  "Location": "Earhart",
+  "Date": "12/10/2026",
+  "IsPublished": true,
+  "Notes": "A dining court supervisor can provide allergen information for menu offerings not posted in the app.",
+  "Meals": [
+    {
+      "ID": "688270cf-06e6-46a1-b8bb-87bf9c971c05",
+      "Name": "Breakfast",
+      "Order": 0,
+      "Status": "Open",
+      "Type": "Breakfast",
+      "Hours": {
+        "StartTime": "07:00:00",
+        "EndTime": "10:00:00"
+      },
+      "Notes": null,
+      "Stations": [
+        {
+          "Name": "Granite Grill",
+          "Items": [
+            {
+              "ID": "6c883ba0-e283-4086-ab01-e181a6615435",
+              "Name": "Scrambled Eggs",
+              "IsVegetarian": true,
+              "NutritionReady": true
+            },
+            {
+              "ID": "49589c3c-4068-4057-af54-f771d2ffab56",
+              "Name": "Bacon",
+              "IsVegetarian": false,
+              "NutritionReady": true
+            }
+          ],
+          "IconUrl": null,
+          "ForegroundColor": null,
+          "BackgroundColor": null,
+          "Notes": null
+        },
+        {
+          "Name": "The Gallery",
+          "Items": [
+            {
+              "ID": "6fb853de-3219-493b-952b-2626b842273d",
+              "Name": "Toast Bar",
+              "IsVegetarian": false,
+              "NutritionReady": false
+            }
+          ],
+          "IconUrl": null,
+          "ForegroundColor": null,
+          "BackgroundColor": null,
+          "Notes": null
+        }
+      ]
+    },
+    {
+      "ID": "98b6d3c3-f31d-4295-b4e9-cb1e91c39ba3",
+      "Name": "Lunch",
+      "Order": 1,
+      "Status": "Open",
+      "Type": "Lunch",
+      "Hours": {
+        "StartTime": "11:00:00",
+        "EndTime": "14:00:00"
+      },
+      "Notes": null,
+      "Stations": [
+        {
+          "Name": "Granite Grill",
+          "Items": [
+            {
+              "ID": "ea76adaf-1daa-4b93-9cf3-36d1422699a8",
+              "Name": "Grilled Cheese",
+              "IsVegetarian": true,
+              "NutritionReady": true
+            },
+            {
+              "ID": "d02b2362-4e18-465f-a765-ba0c046c1b4a",
+              "Name": "Chunky Tomato Basil Soup",
+              "IsVegetarian": true,
+              "NutritionReady": true
+            }
+          ],
+          "IconUrl": null,
+          "ForegroundColor": null,
+          "BackgroundColor": null,
+          "Notes": null
+        },
+        {
+          "Name": "Totally Italian",
+          "Items": [
+            {
+              "ID": "39612e49-9315-41c9-8f30-ebfd4908c628",
+              "Name": "Build Your Own Pizza Bar",
+              "IsVegetarian": false,
+              "NutritionReady": false
+            }
+          ],
+          "IconUrl": null,
+          "ForegroundColor": null,
+          "BackgroundColor": null,
+          "Notes": null
+        }
+      ]
+    },
+    {
+      "ID": "f0fabbfc-228e-4e09-a6da-d5a1938f8d3a",
+      "Name": "Dinner",
+      "Order": 2,
+      "Status": "Open",
+      "Type": "Dinner",
+      "Hours": {
+        "StartTime": "17:00:00",
+        "EndTime": "21:00:00"
+      },
+      "Notes": null,
+      "Stations": [
+        {
+          "Name": "Granite Grill",
+          "Items": [
+            {
+              "ID": "d02b2362-4e18-465f-a765-ba0c046c1b4a",
+              "Name": "Chunky Tomato Basil Soup",
+              "IsVegetarian": true,
+              "NutritionReady": true
+            },
+            {
+              "ID": "c8df3c4f-8065-44d7-9c77-7ee9ad6e698c",
+              "Name": "Oyster Cracker",
+              "IsVegetarian": true,
+              "NutritionReady": true
+            },
+            {
+              "ID": "6f68e055-0c83-49e5-9a6d-6dbdf380bdf4",
+              "Name": "Breaded Chicken Strips ",
+              "IsVegetarian": false,
+              "NutritionReady": false
+            }
+          ],
+          "IconUrl": null,
+          "ForegroundColor": null,
+          "BackgroundColor": null,
+          "Notes": null
+        }
+      ]
+    }
+  ]
+}
