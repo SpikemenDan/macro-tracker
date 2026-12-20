@@ -1,0 +1,63 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Refresh menus early morning and midday, Eastern time.
+    - cron: "23 9 * * *"
+    - cron: "23 16 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pip install -e ".[dev]"
+      - run: python -m pytest
+      - run: node --test tests/site.test.mjs
+      # Nutrition already looked up, and each college's last good menus.
+      - uses: actions/cache@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: |
+            .cache
+            site/data
+          key: menus-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: menus-
+      - name: Save college menus
+        if: github.event_name != 'pull_request'
+        run: python -m macro_tracker.site_data
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

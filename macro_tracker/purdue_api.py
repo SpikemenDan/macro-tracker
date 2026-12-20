@@ -76,6 +76,12 @@ class Meal:
 
 
 @dataclass(frozen=True)
+class Location:
+    name: str
+    is_dining_court: bool  # otherwise retail, such as an On-the-GO! or Pete's Za
+
+
+@dataclass(frozen=True)
 class ItemDetails:
     name: str
     nutrition: Nutrition | None
@@ -84,6 +90,14 @@ class ItemDetails:
 def canonical_location(name: str) -> str | None:
     """The API's spelling of a dining court, or None if it isn't one."""
     return next((loc for loc in LOCATIONS if loc.lower() == name.strip().lower()), None)
+
+
+def parse_locations(data: dict[str, Any]) -> list[Location]:
+    """Every place with a menu. Unlike LOCATIONS, this includes retail."""
+    return [
+        Location(place["Name"], place.get("Type") == "Dining Courts")
+        for place in data.get("Location") or []
+    ]
 
 
 def parse_menu(data: dict[str, Any]) -> list[Meal]:
@@ -137,6 +151,10 @@ def _get_json(path: str) -> Any:
         ) from error
     except (OSError, ValueError) as error:
         raise PurdueAPIError(f"Could not read Purdue's menu API: {error}") from error
+
+
+def fetch_locations() -> list[Location]:
+    return parse_locations(_get_json("locations"))
 
 
 def fetch_menu(location: str, day: date) -> list[Meal]:

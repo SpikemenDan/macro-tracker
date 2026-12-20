@@ -1,0 +1,92 @@
+{
+  "start_date": "2026-12-07",
+  "days": [
+    {
+      "date": "2026-12-06",
+      "menu_items": []
+    },
+    {
+      "date": "2026-12-07",
+      "menu_items": [
+        {
+          "text": "Shamrock Subs",
+          "is_section_title": true,
+          "food": null
+        },
+        {
+          "text": "",
+          "is_section_title": false,
+          "food": {
+            "id": 2322212,
+            "name": "Shamrock Sub Sandwich",
+            "rounded_nutrition_info": {
+              "calories": 3442.0,
+              "g_fat": 210.0,
+              "g_saturated_fat": 59.0,
+              "g_trans_fat": null,
+              "mg_cholesterol": 2443.0,
+              "g_carbs": 245.0,
+              "g_added_sugar": 21.0,
+              "g_sugar": 33.0,
+              "mg_potassium": 1711.0,
+              "mg_sodium": 10038.0,
+              "g_fiber": 10.0,
+              "g_protein": 156.0,
+              "mg_iron": 23.9,
+              "mg_calcium": 1118.0,
+              "mg_vitamin_c": null,
+              "iu_vitamin_a": null,
+              "re_vitamin_a": null,
+              "mcg_vitamin_a": null,
+              "mg_vitamin_d": null,
+              "mcg_vitamin_d": null
+            },
+            "serving_size_info": {
+              "serving_size_amount": "1",
+              "serving_size_unit": "sub"
+            }
+          }
+        },
+        {
+          "text": "Comfort Kitchen",
+          "is_section_title": true,
+          "food": null
+        },
+        {
+          "text": "",
+          "is_section_title": false,
+          "food": {
+            "id": 1758036,
+            "name": "Clubhouse Potato Chips",
+            "rounded_nutrition_info": {
+              "calories": 125.0,
+              "g_fat": 10.0,
+              "g_saturated_fat": 1.0,
+              "g_trans_fat": null,
+              "mg_cholesterol": 0.0,
+              "g_carbs": 10.0,
+              "g_added_sugar": 0.0,
+              "g_sugar": 1.0,
+              "mg_potassium": 147.0,
+              "mg_sodium": 549.0,
+              "g_fiber": 1.0,
+              "g_protein": 1.0,
+              "mg_iron": 0.1,
+              "mg_calcium": 6.0,
+              "mg_vitamin_c": null,
+              "iu_vitamin_a": null,
+              "re_vitamin_a": null,
+              "mcg_vitamin_a": null,
+              "mg_vitamin_d": null,
+              "mcg_vitamin_d": null
+            },
+            "serving_size_info": {
+              "serving_size_amount": "2",
+              "serving_size_unit": "z"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

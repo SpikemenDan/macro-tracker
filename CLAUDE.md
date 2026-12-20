@@ -1,13 +1,16 @@
-# Purdue Macro Tracker
+# Macro Tracker
 
-A macro tracker built on Purdue dining data, modeled on the owner's Excel macro
-sheet. It may later become an app for any college, with a year-end "Food Wrapped".
+A macro tracker built on college dining data, modeled on the owner's macro sheet. A
+website on GitHub Pages for any college, plus the original Purdue command line tool.
+The plan is a year-end "Food Wrapped".
 
 ## Commands
 
 - Run: `python -m macro_tracker <command>` (commands are in README.md)
 - Set up tests: `pip install -e ".[dev]"`, in a virtual environment
-- Test: `python -m pytest`
+- Test: `python -m pytest` and `node --test tests/site.test.mjs`
+- Website: `python -m macro_tracker.site_data [college ...]` saves menus to
+  `site/data/` (not committed), then `python -m http.server --directory site`
 
 ## Layout
 
@@ -20,6 +23,17 @@ sheet. It may later become an app for any college, with a year-end "Food Wrapped
   food log, weigh-ins, plan, presets. `day_totals(day)`, `history()`, and
   `top_locations(year)`, the seed for Food Wrapped.
 - `macro_tracker/cli.py`: argument parsing and printing only
+- `macro_tracker/nutrislice.py`: client for Nutrislice colleges
+- `macro_tracker/site_data.py`: saves menus as JSON; its docstring defines the feed format
+- `site/`: the website. Plain ES modules, no build step or dependencies.
+  - `colleges.json`: colors, pattern and menu provider for each college
+  - `js/core.js`: macro logic, free of page and network code. Keep it matching
+    `plan.py`, `targets.py` and `presets.py`.
+  - `js/themes.js`: derives a readable palette from two colors
+  - `js/data.js`: localStorage, menu feeds, USDA search
+  - `js/app.js`: pages and dialogs. Build elements with `h()`, never `innerHTML`:
+    menu and backup text is untrusted.
+- `.github/workflows/site.yml`: tests, saves menus, deploys. Runs on push and twice a day.
 - `tests/fixtures/`: real API responses, trimmed
 
 ## Rules
@@ -29,6 +43,17 @@ sheet. It may later become an app for any college, with a year-end "Food Wrapped
   blocks the network and points the log at a temporary file.
 - The repo is public. Never commit a `.db` or `.csv` file, or the owner's own
   calories, weights or foods. Use made-up numbers in tests and docs.
+
+## Website facts
+
+- Purdue and Nutrislice send no CORS headers, so browsers can't call them from this
+  site. That is why menus are saved by the workflow.
+- If a college fails, `site_data` keeps its last good menus from the workflow cache.
+- When a college is on break, the feed holds its last open day, up to 4 weeks back.
+- USDA's `DEMO_KEY` allows about 10 requests an hour. Its server sometimes answers a
+  good request with 400, so `data.js` retries. Amounts are per 100 g.
+- GitHub pauses scheduled workflows after 60 days without a commit.
+- The website's log is in localStorage and separate from the command line's database.
 
 ## Purdue menu API
 
@@ -89,6 +114,6 @@ The tracker follows its logic (Google Sheets, checked 2026-12-19):
 ## Roadmap
 
 1. "Best plate" suggestions from today's menu that fit the remaining macros
-2. Web or phone UI
-3. Food Wrapped
-4. Maybe: retail dining, other colleges, a workout tracker
+2. The full Food Wrapped (Progress shows a first version)
+3. More colleges
+4. Maybe: a workout tracker

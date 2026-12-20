@@ -1,9 +1,67 @@
-# Purdue Macro Tracker
+# Macro Tracker
+
+**Website: https://spikemendan.github.io/macro-tracker/**
+
+See what your college's dining halls and campus shops are serving, put it on your
+plate, and watch your macros fill up. There's also a [command line version](#command-line)
+for Purdue.
+
+## Website
+
+- **Menus** for Purdue, Ohio State, Michigan State, Notre Dame, Vanderbilt and
+  Illinois (The Dish only), refreshed twice a day
+- **Retail:** campus shops, plus chains and groceries from USDA FoodData Central
+- **Themes** in your college's colors, seven others, or your own
+- **Progress:** weight, calories, and your year in food so far
+
+Your log stays in your browser. Use You > Download backup to move it or keep it safe.
+
+Chain and grocery search uses a shared USDA key that allows about 10 searches an
+hour. For 1,000 an hour, get a [free key](https://fdc.nal.usda.gov/api-key-signup)
+and add it under You.
+
+### Connect another college
+
+**If its menus are on Nutrislice** (the menu page is `something.nutrislice.com`),
+add an entry to [site/colleges.json](site/colleges.json):
+
+```json
+{
+  "id": "example", "name": "Example State", "team": "Otter", "emoji": "🦦",
+  "colors": ["#004B87", "#FFC72C"], "pattern": "waves",
+  "timezone": "America/New_York", "provider": "nutrislice", "host": "something",
+  "dining": ["north-hall", "south-hall"]
+}
+```
+
+`dining` lists the dining halls by the name in their menu page's address.
+Everything else counts as retail. `skip` hides a location. Patterns are `tracks`,
+`stripes`, `check`, `waves`, `dots` and `grid`. Leave out `provider` to add only
+the colors.
+
+**If it has its own API,** add a function to `PROVIDERS` in
+[macro_tracker/site_data.py](macro_tracker/site_data.py). The Purdue one is an example.
+
+**If you host the menus yourself,** publish files in the format described at the top
+of `site_data.py`, over HTTPS with `Access-Control-Allow-Origin: *`. Then use
+You > Connect a menu.
+
+### Run it on your computer
+
+```
+python -m macro_tracker.site_data
+python -m http.server --directory site
+```
+
+The first command saves the current menus and takes about a minute. Then open
+http://localhost:8000.
+
+## Command line
 
 Look up what Purdue's dining courts are serving, see the macros, work out your
 daily targets, and log what you eat and weigh against a daily plan. Needs Python 3.10 or newer and nothing else.
 
-## Use
+### Use
 
 Run these from the project folder:
 
@@ -43,7 +101,7 @@ show as "no nutrition data" and can't be logged.
 `today` shows the ratio the rest of your day needs to average to reach your
 protein target.
 
-## Preset foods
+### Preset foods
 
 Presets are for food that isn't on a Purdue menu. The CSV needs these columns:
 Food Name, Calories per Serving, Fat per Serving, Carbs per Serving, Fiber per
@@ -51,11 +109,12 @@ Serving, Protein per Serving. In Google Sheets, open the presets tab and choose
 File > Download > Comma Separated Values. A preset's number is its row in the
 sheet.
 
-## Your data
+### Your data
 
-Your log is stored only on your computer, in `~/.purdue_macro_tracker.db`.
+The command line log is stored only on your computer, in `~/.purdue_macro_tracker.db`.
+It's separate from the website's.
 
-## How `targets` are calculated
+### How `targets` are calculated
 
 `targets` is a calculator. It doesn't change your `plan`, which is what `today` uses.
 
@@ -68,6 +127,7 @@ are estimates, not medical advice.
 ```
 pip install -e ".[dev]"
 python -m pytest
+node --test tests/site.test.mjs
 ```
 
 The tests run offline against saved API responses.
@@ -75,9 +135,9 @@ The tests run offline against saved API responses.
 ## Roadmap
 
 - "Best plate" suggestions from today's menu that fit the remaining macros
-- Web or phone UI
-- Year-end Food Wrapped
-- Maybe: retail dining, other colleges, a workout tracker
+- The full year-end Food Wrapped
+- More colleges
+- Maybe: a workout tracker
 
-The menu API is undocumented and can change without notice. This project is not
-affiliated with Purdue University.
+The menu APIs are undocumented and can change without notice. This project is not
+affiliated with any college, restaurant or Nutrislice.
