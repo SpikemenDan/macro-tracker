@@ -1,18 +1,18 @@
 [
   {
     "id": "purdue", "name": "Purdue", "team": "Boilermaker",
-    "colors": ["#CEB888", "#000000"],
+    "colors": ["#CEB888", "#000000"], "at": [40.4259, -86.9081],
     "timezone": "America/Indiana/Indianapolis", "provider": "purdue"
   },
   {
     "id": "osu", "name": "Ohio State", "team": "Buckeye",
-    "colors": ["#BA0C2F", "#A7B1B7"],
+    "colors": ["#BA0C2F", "#A7B1B7"], "at": [40.0017, -83.0197],
     "timezone": "America/New_York", "provider": "nutrislice", "host": "osu",
     "dining": ["traditions-at-kennedy", "traditions-at-morrill", "traditions-at-scott"]
   },
   {
     "id": "msu", "name": "Michigan State", "team": "Spartan",
-    "colors": ["#18453B", "#FFFFFF"],
+    "colors": ["#18453B", "#FFFFFF"], "at": [42.7251, -84.4791],
     "timezone": "America/Detroit", "provider": "nutrislice", "host": "msu",
     "dining": [
       "brody-square", "heritage-commons-at-landon", "south-pointe-at-case",
@@ -22,13 +22,13 @@
   },
   {
     "id": "nd", "name": "Notre Dame", "team": "Irish",
-    "colors": ["#0C2340", "#C99700"],
+    "colors": ["#0C2340", "#C99700"], "at": [41.703, -86.239],
     "timezone": "America/Indiana/Indianapolis", "provider": "nutrislice", "host": "nd",
     "dining": ["north-dining-hall", "south-dining-hall"]
   },
   {
     "id": "vanderbilt", "name": "Vanderbilt", "team": "Commodore",
-    "colors": ["#CFAE70", "#1C1C1C"],
+    "colors": ["#CFAE70", "#1C1C1C"], "at": [36.1447, -86.8027],
     "timezone": "America/Chicago", "provider": "nutrislice", "host": "vanderbilt",
     "dining": [
       "carmichael", "e-bronson-ingram-dining-hall", "kissam-dining", "rand",
@@ -38,13 +38,13 @@
   },
   {
     "id": "illinois", "name": "Illinois", "team": "Illini",
-    "colors": ["#FF5F05", "#13294B"],
+    "colors": ["#FF5F05", "#13294B"], "at": [40.1106, -88.2284],
     "timezone": "America/Chicago", "provider": "nutrislice", "host": "illinois"
   },
-  { "id": "indiana", "name": "Indiana", "team": "Hoosier", "colors": ["#990000", "#EEEDEB"] },
-  { "id": "michigan", "name": "Michigan", "team": "Wolverine", "colors": ["#00274C", "#FFCB05"] },
-  { "id": "pennstate", "name": "Penn State", "team": "Nittany", "colors": ["#1E407C", "#96BEE6"] },
-  { "id": "wisconsin", "name": "Wisconsin", "team": "Badger", "colors": ["#C5050C", "#DADFE1"] },
-  { "id": "texas", "name": "Texas", "team": "Longhorn", "colors": ["#BF5700", "#333F48"] },
-  { "id": "florida", "name": "Florida", "team": "Gator", "colors": ["#0021A5", "#FA4616"] }
+  { "id": "indiana", "name": "Indiana", "team": "Hoosier", "colors": ["#990000", "#EEEDEB"], "at": [39.1745, -86.5129] },
+  { "id": "michigan", "name": "Michigan", "team": "Wolverine", "colors": ["#00274C", "#FFCB05"], "at": [42.278, -83.7382] },
+  { "id": "pennstate", "name": "Penn State", "team": "Nittany", "colors": ["#1E407C", "#96BEE6"], "at": [40.7982, -77.8599] },
+  { "id": "wisconsin", "name": "Wisconsin", "team": "Badger", "colors": ["#C5050C", "#DADFE1"], "at": [43.0766, -89.4125] },
+  { "id": "texas", "name": "Texas", "team": "Longhorn", "colors": ["#BF5700", "#333F48"], "at": [30.2849, -97.7341] },
+  { "id": "florida", "name": "Florida", "team": "Gator", "colors": ["#0021A5", "#FA4616"], "at": [29.6436, -82.3549] }
 ]

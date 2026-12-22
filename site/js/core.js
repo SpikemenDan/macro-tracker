@@ -78,6 +78,38 @@ export function calculateTargets({ weight, height, age, sex, activity, goal }) {
 
 export const feetAndInches = (inches) => `${Math.floor(inches / 12)}′ ${inches % 12}″`;
 
+// --- Meals and pins ---
+
+export const MEALS = ["Breakfast", "Brunch", "Lunch", "Dinner", "Supper", "Snack"];
+export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]; // Sunday first, as Date.getDay counts
+export const usualMeals = () => Object.fromEntries(MEALS.map((m) => [m, ["Brunch", "Supper"].includes(m) ? [] : [...EVERY_DAY]]));
+const weekday = (iso) => parseDay(iso).getDay();
+
+/** Meals to show on a day: the ones pinned to it, plus any with food, in order. */
+export function mealsOn(pinned, iso, entries) {
+  const names = new Set([...MEALS.filter((m) => pinned[m]?.includes(weekday(iso))), ...entries.map((e) => e.meal)]);
+  const place = (m) => (MEALS.includes(m) ? MEALS.indexOf(m) : MEALS.length);
+  return [...names].sort((a, b) => place(a) - place(b));
+}
+export const pinsOn = (pins, iso, meal) => pins.filter((p) => p.meal === meal && p.days.includes(weekday(iso)));
+
+/** What someone keeps having at a meal, most often first, as last logged. */
+export function often(log, meal, limit = 8) {
+  const seen = new Map();
+  for (const day of Object.keys(log).sort()) {
+    for (const e of log[day]) if (e.meal === meal) seen.set(e.name, { entry: e, count: (seen.get(e.name)?.count || 0) + 1 });
+  }
+  return [...seen.values()].filter((s) => s.count > 1).sort((a, b) => b.count - a.count).slice(0, limit).map((s) => s.entry);
+}
+
+export function daysLabel(days) {
+  const key = [...days].sort().join("");
+  if (key === "0123456") return "Every Day";
+  if (key === "12345") return "Weekdays";
+  if (key === "06") return "Weekends";
+  return days.length ? [...days].sort().map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ") : "Not Pinned";
+}
+
 // --- History ---
 
 export function weightChanges(weights) {
@@ -121,6 +153,79 @@ export function yearInFood(log, year) {
   result.places = top([...visits].map(([place, set]) => [place, set.size]));
   result.foods = top([...foods]);
   return result;
+}
+
+// --- Places and visits ---
+
+/** Meters between two {lat, lon} points. */
+export function distance(a, b) {
+  const rad = Math.PI / 180;
+  const s = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2
+    + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lon - a.lon) * rad) / 2) ** 2;
+  return 12742000 * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+/** Local time as YYYY-MM-DDTHH:MM, so a visit keeps the day it felt like. */
+export const localTime = (d = new Date()) => `${isoDay(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+export const isTime = (text) =>
+  typeof text === "string" && /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(text) && isDay(text.slice(0, 10));
+
+const STAY = 3 * 60 * 1000;
+/**
+ * Decide whether someone has stopped at a place. Pass back what it returned last time.
+ * It needs a good fix, one place clearly closer than the rest, and a few minutes there.
+ */
+export function arrival(previous, fix, spots, now) {
+  const near = spots.map((spot) => ({ spot, meters: distance(fix, spot) })).sort((a, b) => a.meters - b.meters);
+  const [first, second] = near;
+  if (!first || first.meters > 40 || fix.accuracy > 50 || (second && second.meters - first.meters < 12)) return null;
+  const since = previous?.spot.id === first.spot.id ? previous.since : now;
+  return { spot: first.spot, since, arrived: now - since >= STAY };
+}
+
+/** Where someone went this year. Branches of a chain rank together. */
+export function yearInPlaces(visits, year) {
+  const mine = visits.filter((v) => v.at.startsWith(`${year}-`));
+  const names = new Map();
+  for (const v of mine) names.set(v.name, (names.get(v.name) || 0) + 1);
+  return {
+    visits: mine.length,
+    places: new Set(mine.map((v) => v.spot)).size,
+    top: [...names].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5),
+  };
+}
+
+const plain = (name) => name.normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const brandKey = (name) => plain(name).replace(/(.) pizza$/, "$1").replace(/^the /, "");
+
+/** The connected college's own location for a place on the map, if it is one. */
+export function campusLocation(spot, locations, campus) {
+  if (!campus || distance(spot, { lat: campus[0], lon: campus[1] }) > 5000) return null;
+  const name = plain(spot.name);
+  return locations.find((l) => {
+    const other = plain(l.name);
+    return name === other || name.startsWith(`${other} `) || other.startsWith(`${name} `);
+  }) || null;
+}
+
+/** USDA results that really are this chain's, without its name on every item. */
+export function chainFoods(results, name) {
+  const brand = brandKey(name);
+  if (!brand) return [];
+  return results.flatMap((raw) => {
+    const food = parseUsdaFood(raw);
+    if (!food) return [];
+    if (raw.dataType === "Branded") {
+      return [raw.brandName, raw.brandOwner].some((b) => b && `${brandKey(b)} `.startsWith(`${brand} `)) ? [food] : [];
+    }
+    // Restaurant entries look like "TACO BELL, Nachos". Generic ones like "Taco shells" aren't capitals.
+    const [lead] = raw.description.split(/, | (?=\d)/);
+    const letters = lead.replace(/\P{L}/gu, "");
+    const capitals = letters.replace(/\P{Lu}/gu, "").length / letters.length;
+    if (!(capitals >= 0.8) || brandKey(lead) !== brand) return [];
+    const rest = raw.description.slice(lead.length).replace(/^[,\s]+/, "");
+    return [{ ...food, name: titleCase(rest) }];
+  });
 }
 
 // --- Preset CSV, as exported from the macro sheet ---

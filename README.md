@@ -2,21 +2,27 @@
 
 **Website: https://spikemendan.github.io/macro-tracker/**
 
-See what your college's dining halls and campus shops are serving, log it,
-and watch your day fill up. There's also a [command line version](#command-line)
+Log what you eat from restaurants, groceries, your own kitchen or a world map of
+places to eat, and watch your day fill up. Students can add their campus to see
+what its dining halls are serving. There's also a [command line version](#command-line)
 for Purdue.
 
 ## Website
 
-- **Menus** for Purdue, Ohio State, Michigan State, Notre Dame, Vanderbilt and
-  Illinois (The Dish only), refreshed twice a day
-- **Retail:** campus shops, plus chains and groceries from USDA FoodData Central
-- **Themes** in your college's colors, seven others, or your own
-- **Progress:** weight, calories, and your year in food so far
+- **Food:** restaurants and groceries from USDA FoodData Central, and foods you save
+- **Meals:** breakfast, brunch, lunch, dinner, supper and snacks. Pin the ones you
+  eat, and pin foods to them for one-tap logging, on the days you choose.
+- **Map:** places to eat worldwide. Check in by hand, or automatically while the map
+  is open. A chain's menu is downloaded once and kept in your browser, if USDA has it.
+- **Progress:** a graph of your weight, what you ate each day, and your year in food
+  and places so far
+- **Campus dining (optional):** menus for Purdue, Ohio State, Michigan State, Notre
+  Dame, Vanderbilt and Illinois (The Dish only), refreshed twice a day, and themes in
+  your college's colors
 
-Your log stays in your browser. Use You > Download backup to move it or keep it safe.
+Your log, visits and location stay in your browser. Use You > Download Backup to move it or keep it safe.
 
-Chain and grocery search uses a shared USDA key that allows about 10 searches an
+Restaurant and grocery search uses a shared USDA key that allows about 10 searches an
 hour. For 1,000 an hour, get a [free key](https://fdc.nal.usda.gov/api-key-signup)
 and add it under You.
 
@@ -28,22 +34,22 @@ add an entry to [site/colleges.json](site/colleges.json):
 ```json
 {
   "id": "example", "name": "Example State", "team": "Otter",
-  "colors": ["#004B87", "#FFC72C"],
+  "colors": ["#004B87", "#FFC72C"], "at": [40.0, -83.0],
   "timezone": "America/New_York", "provider": "nutrislice", "host": "something",
   "dining": ["north-hall", "south-hall"]
 }
 ```
 
 `dining` lists the dining halls by the name in their menu page's address.
-Everything else counts as retail. `skip` hides a location. Leave out
-`provider` to add only the colors.
+Everything else counts as retail. `skip` hides a location. `at` is
+the campus's latitude and longitude. Leave out `provider` to add only the colors.
 
 **If it has its own API,** add a function to `PROVIDERS` in
 [macro_tracker/site_data.py](macro_tracker/site_data.py). The Purdue one is an example.
 
 **If you host the menus yourself,** publish files in the format described at the top
 of `site_data.py`, over HTTPS with `Access-Control-Allow-Origin: *`. Then use
-You > Connect a menu.
+You > Connect a Menu.
 
 ### Run it on your computer
 
@@ -135,8 +141,10 @@ The tests run offline against saved API responses.
 
 - "Best plate" suggestions from today's menu that fit the remaining macros
 - The full year-end Food Wrapped
+- Accounts, so your log follows you between devices
 - More colleges
 - Maybe: a workout tracker
 
+Map data is from OpenStreetMap, served by OpenFreeMap and searched with Photon.
 The menu APIs are undocumented and can change without notice. This project is not
 affiliated with any college, restaurant or Nutrislice.

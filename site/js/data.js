@@ -1,12 +1,12 @@
 // Saved data (this browser only), college menu feeds, and USDA search.
-import { ACTIVITY, FIELDS, GOALS, isDay, itemFromRow, parseUsdaFood, parseUsdaPortions } from "./core.js";
+import { ACTIVITY, FIELDS, GOALS, MEALS, brandKey, chainFoods, isDay, isTime, itemFromRow, parseUsdaFood, parseUsdaPortions, usualMeals } from "./core.js";
 
 const KEY = "macro-tracker";
 const USDA = "https://api.nal.usda.gov/fdc/v1";
 
 const fresh = () => ({
   version: 1, college: null, otherCollege: null, theme: "lunch-tray", custom: null,
-  plan: null, body: null, log: {}, weights: {}, foods: [], usdaKey: "", feed: "",
+  plan: null, body: null, log: {}, weights: {}, foods: [], pins: [], meals: usualMeals(), visits: [], track: false, usdaKey: "", feed: "",
 });
 
 const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -56,6 +56,19 @@ export function clean(raw) {
       id: String(f.id ?? crypto.randomUUID()), name: f.name, serving: String(f.serving ?? ""), per: f.per,
     }));
   }
+  const days = (list) => [...new Set((Array.isArray(list) ? list : []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+  if (Array.isArray(raw.pins)) {
+    out.pins = raw.pins.filter((p) => isFood(p) && p.servings > 0 && Number.isFinite(p.servings) && days(p.days).length).map((p) => ({
+      key: String(p.key || crypto.randomUUID()), id: String(p.id ?? ""), name: p.name, serving: String(p.serving ?? ""), per: p.per,
+      servings: p.servings, meal: String(p.meal || "Snack"), place: String(p.place || ""), days: days(p.days),
+    }));
+  }
+  if (isObject(raw.meals)) for (const meal of MEALS) if (Array.isArray(raw.meals[meal])) out.meals[meal] = days(raw.meals[meal]);
+  if (Array.isArray(raw.visits)) {
+    out.visits = raw.visits.filter((v) => isObject(v) && typeof v.name === "string" && isTime(v.at) && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180)
+      .map((v) => ({ key: String(v.key || crypto.randomUUID()), spot: String(v.spot), name: v.name, kind: String(v.kind || ""), lat: v.lat, lon: v.lon, at: v.at }));
+  }
+  out.track = raw.track === true;
   return out;
 }
 
@@ -71,7 +84,7 @@ export function load() {
 }
 export const save = (state) => localStorage.setItem(KEY, JSON.stringify(state));
 export function erase() {
-  for (const key of [KEY, `${KEY}-colors`, `${KEY}-unreadable`]) localStorage.removeItem(key);
+  for (const key of [KEY, `${KEY}-colors`, `${KEY}-unreadable`, `${KEY}-menus`]) localStorage.removeItem(key);
 }
 
 // --- Menus ---
@@ -148,4 +161,52 @@ export async function searchUSDA(text, key) {
 export async function usdaPortions(fdcId, key) {
   const name = `usda-portions:${fdcId}`;
   return remembered(name) || remember(name, parseUsdaPortions(await usda(`food/${fdcId}`, {}, key)));
+}
+
+// --- Chain menus, kept in this browser so each is downloaded once ---
+
+const MENUS = `${KEY}-menus`;
+const MONTH = 30 * 24 * 60 * 60 * 1000;
+function savedMenus() {
+  try {
+    return JSON.parse(localStorage.getItem(MENUS)) || {};
+  } catch {
+    return {};
+  }
+}
+function saveMenu(name, menu) {
+  const menus = { ...savedMenus(), [name]: menu };
+  const oldest = Object.keys(menus).sort((a, b) => menus[a].saved - menus[b].saved);
+  while (oldest.length > 40) delete menus[oldest.shift()];
+  try {
+    localStorage.setItem(MENUS, JSON.stringify(menus));
+  } catch { /* storage is full: the menu still works until the page closes */ }
+}
+export function savedMenu(name) {
+  const menu = savedMenus()[brandKey(name)];
+  return menu && Date.now() - menu.saved < MONTH ? menu : null;
+}
+
+const downloading = new Map();
+/** Download a chain's menu, or finish one that's missing portion sizes. */
+export function downloadMenu(name, shop, key) {
+  const id = brandKey(name);
+  if (!downloading.has(id)) downloading.set(id, fetchMenu(name, shop, key).finally(() => downloading.delete(id)));
+  return downloading.get(id);
+}
+async function fetchMenu(name, shop, key) {
+  let menu = savedMenu(name);
+  if (!menu) {
+    const found = await usda("foods/search", { query: name, pageSize: 100, dataType: shop ? "Branded" : "SR Legacy" }, key);
+    menu = { saved: Date.now(), foods: chainFoods(found.foods, name) };
+    saveMenu(brandKey(name), menu);
+  }
+  for (;;) {
+    const batch = menu.foods.filter((f) => f.needsPortions).slice(0, 20); // the most USDA sends at once
+    if (!batch.length) return menu;
+    const details = await usda("foods", { fdcIds: batch.map((f) => f.fdcId).join(","), format: "full", nutrients: "208" }, key);
+    const portions = new Map(details.map((d) => [d.fdcId, parseUsdaPortions(d)]));
+    for (const food of batch) Object.assign(food, { portions: portions.get(food.fdcId) || [], needsPortions: false });
+    saveMenu(brandKey(name), menu);
+  }
 }

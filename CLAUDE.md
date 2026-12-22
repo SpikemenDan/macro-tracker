@@ -1,7 +1,8 @@
 # Macro Tracker
 
-A macro tracker built on college dining data, modeled on the owner's macro sheet. A
-website on GitHub Pages for any college, plus the original Purdue command line tool.
+A macro tracker for anyone, modeled on the owner's macro sheet. A website on GitHub
+Pages, plus the original Purdue command line tool. The website is not college-specific:
+a campus is an optional extra for students, so nothing else may depend on one.
 The plan is a year-end "Food Wrapped".
 
 ## Commands
@@ -25,14 +26,18 @@ The plan is a year-end "Food Wrapped".
 - `macro_tracker/cli.py`: argument parsing and printing only
 - `macro_tracker/nutrislice.py`: client for Nutrislice colleges
 - `macro_tracker/site_data.py`: saves menus as JSON; its docstring defines the feed format
-- `site/`: the website. Plain ES modules, no build step or dependencies.
-  - `colleges.json`: two colors and menu provider for each college
+- `site/`: the website. Plain ES modules, no build step. The only dependency is
+    MapLibre, loaded from a CDN with a pinned version and hash when the map opens.
+  - `colleges.json`: two colors, place and menu provider for each college
   - `js/core.js`: macro logic, free of page and network code. Keep it matching
     `plan.py`, `targets.py` and `presets.py`.
+  - `js/foods.js`: common foods for each meal
   - `js/themes.js`: derives a readable palette from two colors
   - `css/style.css`: the look is minimal, with one idea: color fills from the left
     (the day's band, each food's share line, buttons). No emoji, cards, pills or patterns.
-  - `js/data.js`: localStorage, menu feeds, USDA search
+    Labels, headings and buttons are in title case. Full sentences aren't.
+  - `js/data.js`: localStorage, menu feeds, USDA search, saved chain menus
+  - `js/map.js`: the map, its places (from the map tiles) and place search
   - `js/app.js`: pages and dialogs. Build elements with `h()`, never `innerHTML`:
     menu and backup text is untrusted.
 - `.github/workflows/site.yml`: tests, saves menus, deploys. Runs on push and twice a day.
@@ -55,6 +60,10 @@ The plan is a year-end "Food Wrapped".
 - USDA's `DEMO_KEY` allows about 10 requests an hour. Its server sometimes answers a
   good request with 400, so `data.js` retries. Amounts are per 100 g.
 - GitHub pauses scheduled workflows after 60 days without a commit.
+- Automatic check-in only runs while the Map page is open. Websites can't track
+  location in the background. Location is never sent anywhere or saved, only visits.
+- Chain menus come from USDA's SR Legacy data, where names are in capitals, such as
+  "TACO BELL, Nachos". They cover about 20 US chains and are several years old.
 - The website's log is in localStorage and separate from the command line's database.
 
 ## Purdue menu API
@@ -117,5 +126,7 @@ The tracker follows its logic (Google Sheets, checked 2026-12-19):
 
 1. "Best plate" suggestions from today's menu that fit the remaining macros
 2. The full Food Wrapped (Progress shows a first version)
-3. More colleges
-4. Maybe: a workout tracker
+3. Accounts with Google sign-in, to sync between devices. Needs a hosted database,
+   which only the owner can create.
+4. More colleges
+5. Maybe: a workout tracker
