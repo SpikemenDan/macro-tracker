@@ -1,12 +1,12 @@
 // Saved data (this browser only), college menu feeds, and USDA search.
-import { FIELDS, isDay, itemFromRow, parseUsdaFood, parseUsdaPortions } from "./core.js";
+import { ACTIVITY, FIELDS, GOALS, isDay, itemFromRow, parseUsdaFood, parseUsdaPortions } from "./core.js";
 
 const KEY = "macro-tracker";
 const USDA = "https://api.nal.usda.gov/fdc/v1";
 
 const fresh = () => ({
   version: 1, college: null, otherCollege: null, theme: "lunch-tray", custom: null,
-  plan: null, log: {}, weights: {}, foods: [], usdaKey: "", feed: "",
+  plan: null, body: null, log: {}, weights: {}, foods: [], usdaKey: "", feed: "",
 });
 
 const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -30,6 +30,12 @@ export function clean(raw) {
   const planKeys = ["weekday", "weekend", "protein", "fiber", "fatPercent", "carbPercent"];
   if (isObject(raw.plan) && planKeys.every((k) => isAmount(raw.plan[k]))) {
     out.plan = Object.fromEntries(planKeys.map((k) => [k, raw.plan[k]]));
+  }
+  // What the calculator was told, so it can be adjusted later.
+  const b = raw.body;
+  if (isObject(b) && ["weight", "height", "age"].every((k) => isAmount(b[k])) && ["male", "female"].includes(b.sex)
+    && Object.hasOwn(ACTIVITY, b.activity) && Object.hasOwn(GOALS, b.goal)) {
+    out.body = { weight: b.weight, height: b.height, age: b.age, sex: b.sex, activity: b.activity, goal: b.goal, rest: !!b.rest };
   }
   for (const [day, entries] of Object.entries(isObject(raw.log) ? raw.log : {})) {
     if (!isDay(day) || !Array.isArray(entries)) continue;

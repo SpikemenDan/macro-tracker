@@ -51,6 +51,7 @@ test("calculator agrees with the Python one", () => {
   near(t.bmr, 1832.716);
   near(t.calories, 2340.71);
   near(t.protein, 144);
+  assert.equal(core.feetAndInches(70), "5′ 10″");
 });
 
 test("weight changes, streak and year in food", () => {
@@ -94,6 +95,9 @@ test("backups keep good data and drop the rest", () => {
   assert.deepEqual(out.weights, { "2026-12-01": 150 });
   assert.equal(out.plan, null);
   assert.equal(out.custom, null);
+  const body = { weight: 150, height: 66, age: 20, sex: "female", activity: "light", goal: "cut", rest: true };
+  assert.deepEqual(clean({ body }).body, body);
+  assert.equal(clean({ body: { ...body, activity: "toString" } }).body, null);
   assert.throws(() => clean([]));
 });
 

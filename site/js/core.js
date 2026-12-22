@@ -76,6 +76,8 @@ export function calculateTargets({ weight, height, age, sex, activity, goal }) {
   return { bmr, maintenance, calories: maintenance + GOALS[goal], protein: 0.8 * weight };
 }
 
+export const feetAndInches = (inches) => `${Math.floor(inches / 12)}′ ${inches % 12}″`;
+
 // --- History ---
 
 export function weightChanges(weights) {

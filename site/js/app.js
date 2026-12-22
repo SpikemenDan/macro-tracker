@@ -648,50 +648,135 @@ function collegeSheet({ first = false } = {}) {
     h("button", { class: "link", onclick: next }, first ? "Skip for now" : "Cancel")), { wide: true });
 }
 
+/** One choice from a few, as buttons. */
+const segments = (label, name, options, value, note) => h("fieldset", { class: "segments" }, h("legend", {}, label),
+  h("div", {}, options.map(([v, text]) => h("label", {}, h("input", { type: "radio", name, value: v, checked: v === value }), h("span", {}, text)))), note);
+
+const [SHORTEST, TALLEST] = [42, 90];
+/** Height on a ruler: drag or tap it, nudge it an inch, or use the arrow keys. */
+function heightPicker(inches) {
+  const readout = h("b");
+  const metric = h("small");
+  const ruler = h("input", { type: "range", name: "height", min: SHORTEST, max: TALLEST, step: 1, value: inches, "aria-label": "Height", oninput: show });
+  const nudge = (n) => () => {
+    ruler.value = +ruler.value + n;
+    ruler.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  function show() {
+    const n = +ruler.value;
+    readout.textContent = core.feetAndInches(n);
+    metric.textContent = `${Math.round(n * 2.54)} cm`;
+    ruler.setAttribute("aria-valuetext", `${Math.floor(n / 12)} feet ${n % 12} inches`);
+    ruler.style.setProperty("--at", (n - SHORTEST) / (TALLEST - SHORTEST));
+  }
+  show();
+  return h("div", { class: "height" },
+    h("div", { class: "row between" }, h("div", {}, h("span", { class: "name" }, "Height"), readout, " ", metric),
+      h("div", { class: "row" },
+        h("button", { type: "button", class: "step less", "aria-label": "One inch shorter", onclick: nudge(-1) }, h("span", {}, "−")),
+        h("button", { type: "button", class: "step more", "aria-label": "One inch taller", onclick: nudge(1) }, h("span", {}, "+")))),
+    h("div", { class: "ruler", style: { "--inches": TALLEST - SHORTEST } }, ruler,
+      [4, 5, 6, 7].map((ft) => h("i", { "aria-hidden": true, style: { "--at": (ft * 12 - SHORTEST) / (TALLEST - SHORTEST) } }, `${ft}′`))));
+}
+
+const ACTIVITIES = [
+  ["sedentary", "Sitting", "Mostly sitting, little exercise"], ["light", "Light", "Exercise 1 to 3 days a week"], ["moderate", "Moderate", "Exercise 3 to 5 days a week"],
+  ["active", "Active", "Hard exercise 6 or 7 days a week"], ["very_active", "Athlete", "Training twice a day, or a physical job"],
+];
+
 function planSheet() {
   const plan = state.plan || { weekday: "", weekend: "", protein: "", fiber: 35, fatPercent: 30, carbPercent: 40 };
-  const box = (label, name, props = {}) => h("label", {}, label, h("input", { type: "number", min: 1, step: "any", inputmode: "decimal", required: true, name, value: plan[name], ...props }));
-  const choose = (label, name, options) => h("label", {}, label, h("select", { name }, options.map(([v, t]) => h("option", { value: v }, t))));
+  const body = state.body || { height: 67, age: "", sex: null, activity: "moderate", goal: "maintain", rest: false };
+  const weight = core.weightChanges(state.weights).at(-1)?.weight ?? body.weight ?? "";
+  const number = (label, name, value, props = {}) => h("label", {}, label, h("input", { type: "number", min: 1, step: "any", inputmode: "decimal", required: true, name, value, ...props }));
+  const activityNote = h("small");
+  const goalNote = h("small");
+  const rest = h("label", { class: "check" }, h("input", { type: "checkbox", name: "rest", checked: body.rest }), "Eat at maintenance on weekends");
+  const guided = h("fieldset", { class: "stack", oninput: calculate },
+    segments("Goal", "goal", [["cut", "Lose"], ["maintain", "Maintain"], ["bulk", "Gain"]], body.goal, goalNote),
+    heightPicker(Math.min(Math.max(body.height, SHORTEST), TALLEST)),
+    h("div", { class: "fields pair" }, number("Weight (lb)", "weight", weight, { min: 50, max: 1000 }), number("Age", "age", body.age, { min: 18, max: 110, step: 1, inputmode: "numeric" })),
+    segments("Sex, for the formula", "sex", [["female", "Female"], ["male", "Male"]], body.sex),
+    segments("Activity", "activity", ACTIVITIES, body.activity, activityNote),
+    rest,
+    h("small", {}, "An estimate for adults from the Mifflin-St Jeor formula, not medical advice."));
+  for (const radio of guided.querySelectorAll("[name=sex]")) radio.required = true;
+  const typed = h("fieldset", { class: "stack", oninput: show },
+    h("div", { class: "fields pair" }, number("Weekday calories", "weekday", plan.weekday), number("Weekend calories", "weekend", plan.weekend)),
+    h("div", { class: "fields pair" }, number("Protein (g)", "protein", plan.protein), number("Fiber (g)", "fiber", plan.fiber)),
+    h("div", { class: "fields pair" }, number("Fat (% of calories)", "fatPercent", plan.fatPercent, { max: 100 }), number("Carbs (% of calories)", "carbPercent", plan.carbPercent, { max: 100 })));
+
+  const tabs = [["Work it out", guided], ["Type my own", typed]].map(([label, part]) => [chip(label, false, () => open(part)), part]);
+  for (const [tab] of tabs) tab.type = "button";
+  function open(part) {
+    for (const [tab, each] of tabs) {
+      tab.setAttribute("aria-pressed", String(each === part));
+      each.hidden = each.disabled = each !== part; // so hidden boxes can't block saving
+    }
+  }
+
+  const result = h("div", { class: "result" });
   const error = h("p", { class: "error", role: "alert" });
   const form = h("form", {
-    class: "stack", onsubmit: (e) => {
+    class: "planner", onsubmit: (e) => {
       e.preventDefault();
-      const values = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, +v]));
+      const values = read();
       if (values.fatPercent + values.carbPercent > 100) return void (error.textContent = "Fat and carbs add up to more than 100% of calories.");
       state.plan = values;
+      if (!guided.disabled) state.body = about();
       commit();
       closeDialog();
       render();
       toast("Targets saved.");
     },
   },
-  h("div", { class: "fields" }, box("Weekday calories", "weekday"), box("Weekend calories", "weekend"), box("Protein (g)", "protein")),
-  h("div", { class: "fields" }, box("Fiber (g)", "fiber"), box("Fat (% of calories)", "fatPercent", { max: 100 }), box("Carbs (% of calories)", "carbPercent", { max: 100 })),
-  error,
-  h("div", { class: "row" }, h("button", { class: "btn" }, "Save targets"), h("button", { type: "button", class: "btn quiet", onclick: closeDialog }, "Not now")));
-  const number = (label, name, props) => h("label", {}, label, h("input", { type: "number", name, required: true, min: 1, step: "any", inputmode: "decimal", ...props }));
-  const calculator = h("form", {
-    class: "stack", onsubmit: (e) => {
-      e.preventDefault();
-      const f = Object.fromEntries(new FormData(e.target));
-      const t = core.calculateTargets({ ...f, weight: +f.weight, height: +f.feet * 12 + +f.inches, age: +f.age });
-      form.elements.weekday.value = Math.round(t.calories);
-      form.elements.weekend.value = Math.round(f.rest ? t.maintenance : t.calories);
-      form.elements.protein.value = Math.round(t.protein);
-      e.target.parentNode.open = false;
-      form.elements.weekday.focus();
-    },
-  },
-  h("div", { class: "fields" }, number("Weight (lb)", "weight", { min: 50, max: 1000 }), number("Height (ft)", "feet", { min: 3, max: 8, step: 1 }), number("and inches", "inches", { min: 0, max: 11.9 }), number("Age", "age", { min: 18, max: 110, step: 1 })),
-  h("div", { class: "fields" },
-    choose("Sex, for the formula", "sex", [["male", "Male"], ["female", "Female"]]),
-    choose("Activity", "activity", [["sedentary", "Mostly sitting"], ["light", "Light, 1–3 days a week"], ["moderate", "Moderate, 3–5 days"], ["active", "Active, 6–7 days"], ["very_active", "Very active"]]),
-    choose("Goal", "goal", [["maintain", "Maintain"], ["cut", "Lose weight"], ["bulk", "Gain weight"]])),
-  h("label", { class: "check" }, h("input", { type: "checkbox", name: "rest" }), "Eat at maintenance on weekends"),
-  h("div", {}, h("button", { class: "btn quiet" }, "Fill in my targets")),
-  h("small", {}, "An estimate for adults from the Mifflin-St Jeor formula, not medical advice."));
-  openDialog(h("div", { class: "sheet" }, h("h2", { id: "dialog-title" }, "Your daily targets"),
-    h("details", { open: !state.plan }, h("summary", {}, h("strong", {}, "Work it out for me")), h("div", { style: { height: "12px" } }), calculator), form));
+  result,
+  h("div", { class: "sheet" }, h("h2", { id: "dialog-title" }, "Daily targets"), h("div", { class: "chips" }, tabs.map(([tab]) => tab)), guided, typed, error,
+    h("div", { class: "row" }, h("button", { class: "btn" }, "Save targets"), h("button", { type: "button", class: "btn quiet", onclick: closeDialog }, "Not now"))));
+
+  const read = () => Object.fromEntries(["weekday", "weekend", "protein", "fiber", "fatPercent", "carbPercent"].map((k) => [k, +form.elements[k].value]));
+  function about() {
+    const f = form.elements;
+    return { weight: +f.weight.value, height: +f.height.value, age: +f.age.value, sex: f.sex.value, activity: f.activity.value, goal: f.goal.value, rest: f.rest.checked };
+  }
+  function notes() {
+    const { goal, activity } = about();
+    goalNote.textContent = { cut: "500 calories a day under maintenance", maintain: "Stay where you are", bulk: "300 calories a day over maintenance" }[goal];
+    activityNote.textContent = ACTIVITIES.find(([id]) => id === activity)[2];
+    rest.hidden = goal === "maintain";
+  }
+  function calculate() {
+    notes();
+    const you = about();
+    const f = form.elements;
+    if (you.sex && f.weight.value && f.age.value && f.weight.validity.valid && f.age.validity.valid) {
+      const t = core.calculateTargets(you);
+      f.weekday.value = Math.round(t.calories);
+      f.weekend.value = Math.round(you.rest ? t.maintenance : t.calories);
+      f.protein.value = Math.round(t.protein);
+    }
+    show();
+  }
+  function show() {
+    error.textContent = "";
+    const v = read();
+    if (!(v.weekday > 0 && v.weekend > 0)) {
+      return result.replaceChildren(h("b", {}, "?"), h("p", {}, guided.disabled ? "Enter your calories to see the day." : "Add your weight, age and sex to see your calories."));
+    }
+    const shares = [["protein", v.protein, v.protein * 4], ["carbs", (v.carbPercent / 100) * v.weekday / 4, (v.carbPercent / 100) * v.weekday], ["fat", (v.fatPercent / 100) * v.weekday / 9, (v.fatPercent / 100) * v.weekday]];
+    const over = shares.reduce((sum, [, , calories]) => sum + calories, 0) - v.weekday;
+    result.replaceChildren(...[
+      h("b", {}, Math.round(v.weekday)),
+      h("p", {}, v.weekday === v.weekend ? "calories a day" : `calories on weekdays, ${round(v.weekend)} on weekends`),
+      h("div", { class: "shares" }, shares.map(([name, grams, calories]) => h("div", { style: { "--share": Math.max(calories, 1) } }, h("strong", {}, `${round(grams)}g`), name))),
+      over > v.weekday * 0.02 && h("p", {}, `Protein, carbs and fat add up to ${round(over)} calories too many. Lower one under Type my own.`),
+      Math.min(v.weekday, v.weekend) < 1200 && h("p", {}, "This is very low. Check with a doctor before eating this little."),
+    ].filter(Boolean));
+  }
+  open(state.plan && !state.body ? typed : guided);
+  notes();
+  show();
+  openDialog(form, { wide: true });
 }
 
 function connectSheet() {

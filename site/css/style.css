@@ -100,19 +100,18 @@ main { padding: 24px var(--gutter) 88px; display: grid; gap: 40px; }
 .split > .side { position: sticky; top: 80px; display: grid; gap: 4px; }
 label { display: grid; gap: 4px; font-weight: 600; font-size: .95rem; }
 label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-input:not([type=checkbox], [type=color], [type=file]), select {
+input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select {
   width: 100%; min-height: 48px; padding: 8px 0; border: 0; border-bottom: 2px solid var(--c-line);
   background: linear-gradient(var(--c-accent-fill), var(--c-accent-fill)) 0 100% / 0 2px no-repeat;
   background-origin: border-box; font-size: 1.0625rem; font-weight: 500; transition: background-size .35s var(--out);
 }
-input:not([type=checkbox], [type=color]):focus, select:focus { outline: none; background-size: 100% 2px; }
+input:not([type=checkbox], [type=radio], [type=range], [type=color]):focus, select:focus { outline: none; background-size: 100% 2px; }
 input::placeholder { color: var(--c-muted); opacity: 1; }
 input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--c-accent-fill); }
 input[type=color] { width: 72px; height: 48px; padding: 0; border: 0; background: none; cursor: pointer; }
 option { color: #111; background: #fff; }
 .fields { display: grid; gap: 16px 24px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); align-items: end; }
 .error { color: var(--c-alert); font-weight: 600; }
-summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
 
 /* Today: the band is the day's calories, filling left to right */
 .day { position: relative; margin-inline: calc(-1 * var(--gutter)); height: clamp(250px, 44vh, 400px); background: var(--c-raised); overflow: hidden; }
@@ -200,6 +199,53 @@ tbody tr:hover { background: var(--c-raised); }
   .pick:hover::after { transform: translateX(-12px); }
 }
 
+/* Daily targets: the answer beside the questions, updating as you go */
+fieldset { border: 0; margin: 0; padding: 0; }
+.planner { display: grid; grid-template-columns: 300px minmax(0, 1fr); background: linear-gradient(var(--c-primary), var(--c-primary)) 0 0 / 300px 100% no-repeat; }
+.planner .stack { gap: 26px; }
+.result { position: sticky; top: 0; align-self: start; background: var(--c-primary); color: var(--c-primary-ink); padding: 36px 28px; }
+.result b { display: block; font: 800 7.5rem/.85 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.result p { margin-top: 12px; font-weight: 600; }
+.shares { display: flex; gap: 6px; margin-top: 28px; }
+.shares div { flex: var(--share) 1 0; min-width: 56px; padding-top: 8px; border-top: 8px solid; font-size: .92rem; transition: flex .4s var(--out); }
+.shares strong { display: block; font: 800 1.7rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.pair { grid-template-columns: 1fr 1fr; }
+.segments legend, .height .name { display: block; padding: 0; margin-bottom: 8px; font-weight: 600; font-size: .95rem; }
+.segments > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.segments small { display: block; margin-top: 6px; }
+.segments label { position: relative; flex: 1 1 auto; cursor: pointer; }
+.segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segments span {
+  position: relative; isolation: isolate; overflow: hidden; display: grid; place-items: center; min-height: 48px; padding: 8px 12px;
+  background: var(--c-raised); font-size: 1rem; transition: color .25s, transform .15s var(--out);
+}
+.segments span::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c-primary); transform: scaleX(0); transform-origin: left; transition: transform .35s var(--out);
+}
+.segments input:checked + span { color: var(--c-primary-ink); }
+.segments input:checked + span::before { transform: none; }
+.segments input:active + span { transform: scale(.95); }
+.segments input:focus-visible + span { outline: 3px solid var(--c-accent-fill); outline-offset: 2px; }
+@media (hover: hover) { .segments label:hover input:not(:checked) + span::before { transform: scaleX(.06); } }
+.height b { font: 800 3.4rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.height small { margin-left: 6px; }
+.ruler { position: relative; margin-top: 10px; padding-bottom: 26px; }
+.ruler::after { /* a tick for every inch */
+  content: ""; position: absolute; left: 2px; right: 1px; top: 38px; height: 18px; pointer-events: none; opacity: .45;
+  background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px calc((100% - 1px) / var(--inches)));
+}
+.ruler input {
+  appearance: none; display: block; width: 100%; height: 56px; margin: 0; cursor: ew-resize; touch-action: pan-y;
+  background: linear-gradient(var(--c-primary), var(--c-primary)) 0 0 / calc(var(--at) * 100%) 100% no-repeat var(--c-raised);
+}
+.ruler input::-webkit-slider-thumb { appearance: none; width: 4px; height: 56px; background: var(--c-ink); transition: transform .2s var(--out); }
+.ruler input::-moz-range-thumb { width: 4px; height: 56px; border: 0; border-radius: 0; background: var(--c-ink); }
+.ruler input:active::-webkit-slider-thumb { transform: scaleX(2.5); }
+.ruler i {
+  position: absolute; bottom: 0; left: calc(2px + var(--at) * (100% - 4px)); transform: translateX(-50%); padding-top: 4px;
+  font-style: normal; font-size: .9rem; color: var(--c-muted);
+}
+
 /* Dialog, toast, celebration */
 dialog {
   border: 0; padding: 0; width: min(520px, 100vw); max-width: 100vw; max-height: 92dvh; background: var(--c-bg); color: var(--c-ink);
@@ -246,6 +292,13 @@ dialog::backdrop { background: #000a; }
   .macros dd span { display: block; }
   .btn { flex: 1 1 auto; }
   dialog { margin-bottom: 0; }
+  .planner { grid-template-columns: minmax(0, 1fr); background: none; }
+  .result { align-self: auto; z-index: 2; padding: 16px 20px; }
+  .result b { font-size: 4rem; }
+  .result p { margin-top: 2px; }
+  .shares { margin-top: 12px; }
+  .shares div { border-top-width: 5px; padding-top: 5px; }
+  .shares strong { font-size: 1.4rem; }
   #toast { bottom: 84px; }
 }
 @media (prefers-reduced-motion: reduce) {
