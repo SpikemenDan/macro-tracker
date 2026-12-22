@@ -26,10 +26,12 @@ The plan is a year-end "Food Wrapped".
 - `macro_tracker/nutrislice.py`: client for Nutrislice colleges
 - `macro_tracker/site_data.py`: saves menus as JSON; its docstring defines the feed format
 - `site/`: the website. Plain ES modules, no build step or dependencies.
-  - `colleges.json`: colors, pattern and menu provider for each college
+  - `colleges.json`: two colors and menu provider for each college
   - `js/core.js`: macro logic, free of page and network code. Keep it matching
     `plan.py`, `targets.py` and `presets.py`.
   - `js/themes.js`: derives a readable palette from two colors
+  - `css/style.css`: the look is minimal, with one idea: color fills from the left
+    (the day's band, each food's share line, buttons). No emoji, cards, pills or patterns.
   - `js/data.js`: localStorage, menu feeds, USDA search
   - `js/app.js`: pages and dialogs. Build elements with `h()`, never `innerHTML`:
     menu and backup text is untrusted.

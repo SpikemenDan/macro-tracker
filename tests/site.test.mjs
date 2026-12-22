@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as core from "../site/js/core.js";
 import { clean } from "../site/js/data.js";
-import { foodEmoji } from "../site/js/emoji.js";
 import { THEMES, collegeThemes, contrast, findTheme, palette } from "../site/js/themes.js";
 
 const colleges = JSON.parse(readFileSync(new URL("../site/colleges.json", import.meta.url), "utf8"));
@@ -103,7 +102,7 @@ test("every theme's text is readable", () => {
   const custom = extremes.flatMap((colors) => [{ id: "custom", colors }, { id: "custom", colors, dark: true }]);
   for (const theme of [...THEMES, ...colleges.flatMap(collegeThemes), ...custom]) {
     const p = palette(theme);
-    const pairs = [["ink", "bg"], ["ink", "surface"], ["ink", "raised"], ["muted", "bg"], ["muted", "surface"], ["accent", "surface"], ["primary-ink", "primary"], ["button-ink", "button"], ["accent-ink", "accent-fill"], ["protein-text", "surface"]];
+    const pairs = [["ink", "bg"], ["ink", "raised"], ["muted", "bg"], ["muted", "raised"], ["accent", "bg"], ["accent", "raised"], ["primary-ink", "primary"], ["button-ink", "button"], ["alert", "bg"]];
     for (const [text, background] of pairs) {
       const ratio = contrast(p[text], p[background]);
       assert.ok(ratio >= 4.2, `${theme.name} ${theme.colors}: ${text} on ${background} is ${ratio.toFixed(2)}`);
@@ -114,16 +113,10 @@ test("every theme's text is readable", () => {
 test("colleges are complete and their themes resolve", () => {
   assert.equal(new Set(colleges.map((c) => c.id)).size, colleges.length);
   for (const c of colleges) {
-    for (const key of ["id", "name", "team", "emoji", "pattern"]) assert.ok(c[key], `${c.id} ${key}`);
+    for (const key of ["id", "name", "team"]) assert.ok(c[key], `${c.id} ${key}`);
     assert.ok(c.colors.every((x) => /^#[0-9A-F]{6}$/i.test(x)), c.id);
     if (c.provider) assert.ok(c.timezone, c.id);
     assert.equal(findTheme("college-night", c).dark, true);
   }
   assert.equal(findTheme("college-day", null).id, THEMES[0].id);
-});
-
-test("emoji prefers the dish over its ingredients", () => {
-  assert.equal(foodEmoji("Chicken Noodle Soup"), "🍲");
-  assert.equal(foodEmoji("Scrambled Eggs"), "🍳");
-  assert.equal(foodEmoji("Mystery"), "🍽️");
 });

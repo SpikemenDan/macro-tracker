@@ -1,7 +1,6 @@
 import * as core from "./core.js";
 import * as data from "./data.js";
 import { THEMES, collegeThemes, findTheme, inkOn, palette } from "./themes.js";
-import { foodEmoji } from "./emoji.js";
 
 const $ = (selector) => document.querySelector(selector);
 const round = (n) => Math.round(n).toLocaleString();
@@ -44,7 +43,7 @@ const dayName = (iso, options = { weekday: "short", month: "short", day: "numeri
 
 function currentCollege() {
   if (state.college === "other" && state.otherCollege) {
-    return { id: "other", team: state.otherCollege.name, emoji: "🎓", ...state.otherCollege };
+    return { id: "other", team: state.otherCollege.name, ...state.otherCollege };
   }
   return colleges.find((c) => c.id === state.college) || null;
 }
@@ -69,7 +68,6 @@ function applyTheme() {
   try {
     localStorage.setItem("macro-tracker-colors", JSON.stringify(colors));
   } catch { /* only used to avoid a flash on the next visit */ }
-  return theme;
 }
 
 // --- Toast, dialog, confetti ---
@@ -89,19 +87,25 @@ function openDialog(content, { wide = false } = {}) {
   dialog.replaceChildren(content);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
+  // Start at the title, so no control looks pressed and phones keep their keyboard down.
+  const title = $("#dialog-title");
+  title.tabIndex = -1;
+  title.focus();
 }
 const closeDialog = () => $("#dialog").close();
 $("#dialog").addEventListener("click", (e) => e.target === e.currentTarget && closeDialog());
 
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden;
+
 function celebrate() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  for (let i = 0; i < 26; i++) {
+  if (still()) return;
+  for (let i = 0; i < 36; i++) {
     const angle = Math.random() * Math.PI * 2;
-    const reach = 140 + Math.random() * 320;
-    const bit = h("span", {
+    const reach = 140 + Math.random() * 360;
+    const bit = h("i", {
       class: "confetti", "aria-hidden": true,
-      style: { "--x": `${Math.cos(angle) * reach}px`, "--y": `${Math.sin(angle) * reach}px`, "--r": `${Math.random() * 720 - 360}deg` },
-    }, ["💪", "🎉", "🍗", currentCollege()?.emoji || "⭐"][i % 4]);
+      style: { "--x": `${Math.cos(angle) * reach}px`, "--y": `${Math.sin(angle) * reach}px`, "--r": `${Math.random() * 720 - 360}deg`, background: `var(--c-${["primary", "button", "ink"][i % 3]})` },
+    });
     bit.addEventListener("animationend", () => bit.remove());
     document.body.append(bit);
   }
@@ -130,7 +134,7 @@ function logSheet(food, { meal, place = "", date = core.isoDay(), portions = nul
   mealBox.value = meal || guessMeal();
   const dateBox = h("input", { type: "date", required: true, value: edit ? edit.iso : date, oninput: update });
   const facts = h("div", { class: "facts" });
-  const after = h("p", { class: "muted" });
+  const after = h("div", { class: "muted" });
   const step = (n) => {
     amount.value = Math.max(0.25, Math.round(((+amount.value || 0) + n) * 100) / 100);
     update();
@@ -140,8 +144,10 @@ function logSheet(food, { meal, place = "", date = core.isoDay(), portions = nul
     facts.replaceChildren(...core.MACROS.map((m) => h("div", {}, h("b", {}, round(now[m])), m === "calories" ? "cal" : `g ${m}`)));
     if (!state.plan || !core.isDay(dateBox.value)) return after.replaceChildren();
     const others = entriesOn(dateBox.value).filter((e) => e !== edit?.entry);
-    const left = core.planForDay(state.plan, dateBox.value).calories - core.totals(others).calories - now.calories;
-    after.textContent = left >= 0 ? `Leaves ${round(left)} calories for the day.` : `Puts the day ${round(-left)} calories over.`;
+    const goal = core.planForDay(state.plan, dateBox.value).calories;
+    const had = core.totals(others).calories;
+    const left = goal - had - now.calories;
+    after.replaceChildren(left >= 0 ? `Leaves ${round(left)} calories for the day` : `Puts the day ${round(-left)} calories over`, meter(had / goal, now.calories / goal));
   }
   const portionBox = portions?.length ? h("label", {}, "Portion", h("select", {
     onchange: (e) => {
@@ -175,25 +181,24 @@ function logSheet(food, { meal, place = "", date = core.isoDay(), portions = nul
         celebrate();
         toast(`Protein target reached: ${round(goal)} g!`);
       } else {
-        toast(edit ? "Saved." : `${food.name} is on your plate.`, edit ? null : () => {
+        toast(edit ? "Saved." : `Added ${food.name}.`, edit ? null : () => {
           setEntries(iso, entriesOn(iso).filter((x) => x.key !== entry.key));
           render();
         });
       }
     },
   },
-  h("div", { class: "row" }, h("span", { class: "pic", "aria-hidden": true }, foodEmoji(food.name)),
-    h("div", { style: { flex: 1 } }, h("h2", { id: "dialog-title" }, food.name),
-      h("small", {}, [portionBox ? "" : serving && `1 serving = ${serving}`, place].filter(Boolean).join(" · ")))),
+  h("div", {}, h("h2", { id: "dialog-title" }, food.name),
+    h("small", {}, [portionBox ? "" : serving && `1 serving is ${serving}`, place].filter(Boolean).join(", "))),
   portionBox,
   note && h("p", { class: "error" }, note),
   h("label", {}, "Servings", h("div", { class: "stepper" },
-    h("button", { type: "button", "aria-label": "Less", onclick: () => step(-0.5) }, "−"), amount,
-    h("button", { type: "button", "aria-label": "More", onclick: () => step(0.5) }, "+"))),
+    h("button", { type: "button", class: "step less", "aria-label": "Less", onclick: () => step(-0.5) }, h("span", {}, "−")), amount,
+    h("button", { type: "button", class: "step more", "aria-label": "More", onclick: () => step(0.5) }, h("span", {}, "+")))),
   facts, after,
   h("div", { class: "fields" }, h("label", {}, "Meal", mealBox), h("label", {}, "Day", dateBox)),
   h("div", { class: "row between" },
-    h("button", { class: "btn" }, edit ? "Save" : "Add to plate"),
+    h("button", { class: "btn" }, edit ? "Save" : "Add"),
     edit && h("button", {
       type: "button", class: "btn quiet", onclick: () => {
         const list = entriesOn(edit.iso);
@@ -237,20 +242,33 @@ function customSheet(name = "", context = {}) {
 // --- Shared pieces ---
 
 const macroLine = (per) => h("span", { class: "macro-line" },
-  h("b", {}, `${round(per.protein)}g protein`), ` · ${round(per.carbs)}g carbs · ${round(per.fat)}g fat`);
+  h("b", {}, `${round(per.protein)}g protein`), `, ${round(per.carbs)}g carbs, ${round(per.fat)}g fat`);
 
-function foodRow(food, { onclick, needed = 0, detail = food.serving, servings = 1 }) {
+/** A thin bar. Give a second share to show what a food would add. */
+const meter = (share, adds = 0) => {
+  const had = Math.min(share, 1);
+  const width = (s) => ({ "--w": `${s * 100}%` });
+  return h("div", { class: "meter", "aria-hidden": true }, h("i", { style: width(had) }), adds > 0 && h("i", { class: "adds", style: width(Math.min(adds, 1 - had)) }));
+};
+
+/** A ruled section: its name on the left, the content beside it. */
+const split = (title, note, ...content) => h("section", { class: "split" },
+  h("div", { class: "side" }, h("h2", {}, title), note && h("small", {}, note)), h("div", { class: "stack" }, content));
+
+function foodRow(food, { onclick, needed = 0, detail = food.serving, servings = 1, key = null }) {
   const per = food.per && core.scale(food.per, servings);
   const ratio = per && core.proteinRatio(per);
-  return h("li", {}, h("button", { class: "food", onclick },
-    h("span", { class: "pic", "aria-hidden": true }, foodEmoji(food.name)),
-    h("span", {}, h("strong", {}, food.name, needed > 0 && ratio >= needed && h("span", { class: "good" }, "fits")),
+  // The line under a food is its share of the day's calories.
+  const goal = state.plan && core.planForDay(state.plan, day).calories;
+  const share = goal && per ? Math.min(per.calories / goal, 1) : 0;
+  return h("li", {}, h("button", { class: "food", onclick, "data-key": key, style: { "--share": share, "--open": share || 1 } },
+    h("span", {}, h("strong", {}, food.name, needed > 0 && ratio >= needed && h("span", { class: "fits" }, "Fits")),
       detail && h("small", {}, detail, h("br")),
       per ? macroLine(per) : h("span", { class: "macro-line" }, "No nutrition published. Tap to enter it.")),
-    h("span", { class: "cal" }, per ? [round(per.calories), h("br"), h("small", {}, "cal")] : "＋")));
+    h("span", { class: "cal", "aria-label": per ? `${round(per.calories)} calories` : null }, per ? round(per.calories) : "+")));
 }
-const empty = (pic, title, text, ...actions) => h("div", { class: "empty" },
-  h("span", { class: "pic", "aria-hidden": true }, pic), h("h2", {}, title), h("p", { class: "muted" }, text), h("div", { class: "row" }, actions));
+const empty = (title, text, ...actions) => h("div", { class: "empty" }, h("h2", {}, title), h("p", { class: "muted" }, text), h("div", { class: "row" }, actions));
+const linkButton = (href, text) => h("a", { class: "btn", href }, text);
 const chip = (label, pressed, onclick) => h("button", { class: "chip", "aria-pressed": String(pressed), onclick }, label);
 
 /** Protein ratio today's remaining food must average, or 0 if there's no need. */
@@ -262,84 +280,92 @@ function neededToday() {
 
 // --- Today ---
 
-function plateView(entries, share) {
-  const length = 2 * Math.PI * 47;
-  const ring = svg("circle", { class: "fill", cx: 50, cy: 50, r: 47, "stroke-dasharray": length, "stroke-dashoffset": length });
-  // Wait for the empty ring to paint so it animates to its value.
-  requestAnimationFrame(() => requestAnimationFrame(() => ring.setAttribute("stroke-dashoffset", length * (1 - Math.min(share, 1)))));
-  if (share <= 0) ring.setAttribute("stroke", "none"), (ring.style.stroke = "none");
-  const shown = entries.slice(-12);
-  return h("div", { class: "plate" },
-    svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }, svg("circle", { class: "track", cx: 50, cy: 50, r: 47 }), ring),
-    h("div", { class: "dish" },
-      shown.length ? shown.map((entry, i) => {
-        // Sunflower spacing fills the plate evenly at any count.
-        const reach = shown.length === 1 ? 0 : 33 * Math.sqrt((i + 0.5) / shown.length);
-        const angle = i * 2.39996;
-        return h("button", {
-          class: "bite", title: entry.name, "aria-label": `Edit ${entry.name}`, onclick: () => editEntry(day, entry),
-          style: { left: `${50 + reach * Math.cos(angle)}%`, top: `${50 + reach * Math.sin(angle)}%`, "animation-delay": `${i * 60}ms, ${-i * 700}ms` },
-        }, foodEmoji(entry.name));
-      }) : h("p", {}, "Your plate's empty. Go get something good.")));
-}
-
 const editEntry = (iso, entry) => logSheet(entry, { meal: entry.meal, place: entry.place, edit: { iso, entry } });
 
-function countUp(el, to) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) return void (el.textContent = round(to));
+let shownDay = { share: 0, left: 0 }; // what the band last showed, so it moves from there
+
+function countUp(els, from, to) {
+  const show = (n) => els.forEach((el) => (el.textContent = Math.round(n)));
+  if (still() || from === to) return show(to);
   const start = performance.now();
   (function tick(now) {
-    const t = Math.min((now - start) / 800, 1);
-    el.textContent = round(to * (1 - (1 - t) ** 3));
-    if (t < 1 && el.isConnected) requestAnimationFrame(tick);
+    const t = Math.min(Math.max(now - start, 0) / 800, 1);
+    show(from + (to - from) * (1 - (1 - t) ** 3));
+    if (t < 1 && els[0].isConnected) requestAnimationFrame(tick);
   })(start);
   // Never leave a half-counted number if frames stop.
-  setTimeout(() => (el.textContent = round(to)), 900);
+  setTimeout(() => show(to), 900);
+}
+
+/** The day as a band: each food is a slice, sized by its calories. */
+function dayBand(entries, eaten, target) {
+  const left = target ? target.calories - eaten.calories : eaten.calories;
+  const share = target ? Math.min(eaten.calories / target.calories, 1) : 0;
+  const caption = target ? `calories ${left >= 0 ? "left of" : "over"} ${round(target.calories)}` : "calories eaten";
+  const clip = (s) => `inset(0 ${100 - s * 100}% 0 0)`;
+  const before = shownDay;
+  shownDay = { share, left: Math.abs(left) };
+  const face = (full) => h("div", { class: full ? "face full" : "face", "aria-hidden": full }, h("b", {}, Math.round(Math.abs(left))), h("span", {}, caption));
+  const [base, full] = [face(false), face(true)];
+  full.style.clipPath = clip(still() ? share : before.share);
+  requestAnimationFrame(() => {
+    countUp([base, full].map((f) => f.querySelector("b")), before.left, Math.abs(left));
+    requestAnimationFrame(() => (full.style.clipPath = clip(share)));
+  });
+  const name = h("output", { "aria-hidden": true });
+  let at = 0;
+  // The list below holds the same foods, so slices stay out of the tab order.
+  const slices = !share ? [] : entries.filter((e) => e.per.calories > 0).map((e) => {
+    const calories = e.per.calories * e.servings;
+    const width = (calories / eaten.calories) * share * 100;
+    const slice = h("button", {
+      class: "slice", tabindex: -1, "aria-hidden": true, "data-key": e.key, onclick: () => editEntry(day, e),
+      onpointerenter: () => light(e.key, `${e.name}, ${round(calories)} cal`), onpointerleave: () => light(),
+      style: { left: `${at}%`, width: `${width}%` },
+    });
+    at += width;
+    full.prepend(h("u", { style: { left: `${at}%` } })); // the divider, under the number
+    return slice;
+  });
+  function light(key, text = "") {
+    name.textContent = text;
+    for (const el of document.querySelectorAll("[data-key]")) el.classList.toggle("on", el.dataset.key === key);
+  }
+  return h("section", { class: "day", "aria-label": "Calories" }, base, full, slices, name);
 }
 
 function todayView() {
-  const theme = applyTheme();
   const entries = entriesOn(day);
   const eaten = core.totals(entries);
   const target = state.plan && core.planForDay(state.plan, day);
-  const left = target ? target.calories - eaten.calories : eaten.calories;
-  const number = h("div", { class: "big" }, round(Math.abs(left)));
-  requestAnimationFrame(() => countUp(number, Math.abs(left)));
   const needed = target && core.ratioNeeded(target, eaten);
-  const hour = new Date().getHours();
-  const greeting = day !== core.isoDay() ? dayName(day) : hour < 4 ? "Up late?" : hour < 11 ? "Good morning!" : hour < 16 ? "Good afternoon!" : "Good evening!";
   const run = core.streak(state.log, core.isoDay());
   const meals = [...new Set(entries.map((e) => e.meal))].sort((a, b) => (MEALS.indexOf(a) + 9) % 9 - (MEALS.indexOf(b) + 9) % 9);
+  const ordered = meals.flatMap((meal) => entries.filter((e) => e.meal === meal));
+  const move = (n) => () => { day = core.addDays(day, n); render(); };
+  const hint = !target ? "Set your targets and this band fills up as you eat."
+    : needed === null ? "You're out of calories with protein still to go. Pick the leanest thing you can find."
+    : needed === 0 ? "Protein target met."
+    : `To hit your protein, look for ${needed.toFixed(1)}g or more per 100 calories.`;
 
   return [
     h("div", { class: "row between" },
-      h("div", { class: "daybar" },
-        h("button", { "aria-label": "Previous day", onclick: () => { day = core.addDays(day, -1); render(); } }, "←"),
-        h("h2", {}, dayName(day)),
-        h("button", { "aria-label": "Next day", disabled: day >= core.isoDay(), onclick: () => { day = core.addDays(day, 1); render(); } }, "→")),
-      run > 1 && h("strong", {}, `🔥 ${run} days in a row`)),
-    h("section", { class: `hero pattern-${theme.pattern}` },
-      plateView(entries, target ? eaten.calories / target.calories : 0),
-      h("div", {},
-        h("h1", {}, greeting), number,
-        h("p", {}, target ? (left >= 0 ? `calories left of ${round(target.calories)}` : `calories over ${round(target.calories)}`) : "calories so far"),
-        h("div", { class: "glasses" }, ["protein", "carbs", "fat", "fiber"].map((m) =>
-          h("div", { class: "glass-wrap" },
-            h("div", { class: "glass", "aria-hidden": true },
-              target && eaten[m] > 0 && h("div", { class: "liquid", style: { "--color": `var(--c-${m})`, "--level": `${Math.min(eaten[m] / target[m], 1) * 90}%` } })),
-            h("b", {}, LABELS[m]), target ? `${round(eaten[m])} / ${round(target[m])}g` : `${round(eaten[m])}g`))),
-        target && h("p", {}, needed === null ? "You're out of calories with protein still to go. Pick the leanest thing you can find."
-          : needed === 0 ? "Protein target met. The rest is up to you."
-          : `Look for food with at least ${needed.toFixed(1)}g of protein per 100 calories.`),
-        h("div", { class: "row", style: { "margin-top": "16px" } },
-          h("a", { class: "btn hero-btn", href: "#menu", style: { "text-decoration": "none" } }, "See what's cooking"),
-          !target && h("button", { class: "btn hero-btn", onclick: planSheet }, "Set my targets")))),
+      h("div", {}, h("h1", {}, dayName(day)), run > 1 && h("p", { class: "muted" }, `${run} days in a row`)),
+      h("div", { class: "row" },
+        h("button", { class: "step back", "aria-label": "Previous day", onclick: move(-1) }, h("span", {}, "←")),
+        h("button", { class: "step next", "aria-label": "Next day", disabled: day >= core.isoDay(), onclick: move(1) }, h("span", {}, "→")))),
+    dayBand(ordered, eaten, target),
+    h("dl", { class: "macros" }, ["protein", "carbs", "fat", "fiber"].map((m) => h("div", {},
+      h("dt", {}, LABELS[m]), h("dd", {}, h("b", {}, round(eaten[m])), h("span", {}, target ? ` / ${round(target[m])}g` : " g"),
+        target && meter(eaten[m] / target[m]))))),
+    h("div", { class: "row between" }, h("p", {}, hint),
+      h("div", { class: "row" }, !target && h("button", { class: "btn", onclick: planSheet }, "Set targets"),
+        h("a", { class: target ? "btn" : "btn quiet", href: "#menu" }, "Open the menu"))),
     ...meals.map((meal) => {
       const list = entries.filter((e) => e.meal === meal);
-      return h("section", {}, h("div", { class: "row between station" }, h("h2", {}, meal), h("strong", {}, `${round(core.totals(list).calories)} cal`)),
-        h("ul", { class: "foods" }, list.map((e) => foodRow(e, {
-          servings: e.servings, detail: [`${e.servings} × ${e.serving || "serving"}`, e.place].filter(Boolean).join(" · "), onclick: () => editEntry(day, e),
-        }))));
+      return split(meal, `${round(core.totals(list).calories)} calories`, h("ul", { class: "foods" }, list.map((e) => foodRow(e, {
+        servings: e.servings, key: e.key, detail: [`${e.servings} × ${e.serving || "serving"}`, e.place].filter(Boolean).join(", "), onclick: () => editEntry(day, e),
+      }))));
     }),
   ];
 }
@@ -347,17 +373,17 @@ function todayView() {
 // --- Menus: dining halls, and campus retail ---
 
 function menuSection(type) {
-  const box = h("section", { class: "stack" }, h("p", { class: "muted" }, "Loading menus…"));
+  const box = h("section", { class: "stack" }, h("p", { class: "muted" }, "Loading menus"), h("div", { class: "loading" }));
   const college = currentCollege();
   const base = data.feedURL(state, college);
   if (!base) {
     box.replaceChildren(college
-      ? empty(college.emoji, `${college.name}'s menus aren't connected yet`, "You can still use every other part of the tracker. Search chains and groceries, or enter food yourself.",
-        type === "dining" && h("a", { class: "btn", href: "#retail", style: { "text-decoration": "none" } }, "Find food"), h("button", { class: "btn quiet", onclick: connectSheet }, "Connect a menu"))
-      : empty("🎓", "Which college?", "Pick yours to see what its dining halls are serving.", h("button", { class: "btn", onclick: collegeSheet }, "Choose college")));
+      ? empty(`${college.name}'s menus aren't connected yet`, "You can still use every other part of the tracker. Search chains and groceries, or enter food yourself.",
+        type === "dining" && linkButton("#retail", "Find food"), h("button", { class: "btn quiet", onclick: connectSheet }, "Connect a menu"))
+      : empty("Which college?", "Pick yours to see what its dining halls are serving.", h("button", { class: "btn", onclick: collegeSheet }, "Choose college")));
     return box;
   }
-  fill().catch(() => box.replaceChildren(empty("🔌", "Menus didn't load", "Check your connection, then try again.", h("button", { class: "btn", onclick: render }, "Try again"))));
+  fill().catch(() => box.replaceChildren(empty("Menus didn't load", "Check your connection, then try again.", h("button", { class: "btn", onclick: render }, "Try again"))));
   return box;
 
   async function fill() {
@@ -365,9 +391,9 @@ function menuSection(type) {
     const days = feed.index.days;
     const places = feed.index.locations.filter((l) => l.type === type);
     if (!days.length || !places.length) {
-      return box.replaceChildren(empty("🏫", type === "retail" ? "No campus shops posted" : "No dining halls posted",
+      return box.replaceChildren(empty(type === "retail" ? "No campus shops posted" : "No dining halls posted",
         type === "retail" ? "Search chains and groceries below." : "Some colleges only post their shops and cafes. Check Retail, or come back when dining reopens.",
-        type === "dining" && h("a", { class: "btn", href: "#retail", style: { "text-decoration": "none" } }, "Go to Retail")));
+        type === "dining" && linkButton("#retail", "Go to Retail")));
     }
     const today = core.isoDay();
     const openOn = async (d) => {
@@ -410,7 +436,7 @@ function menuSection(type) {
         needed, onclick: () => (food.per ? logSheet(food, context) : customSheet(food.name, context)),
       })));
       if (!groups.length) return list.replaceChildren(h("p", { class: "muted" }, text ? "Nothing on this menu matches." : "Closed."));
-      if (browse.sort === "menu") return list.replaceChildren(...groups.map(([name, foods]) => h("div", {}, name && h("h3", { class: "station" }, name), rows(foods))));
+      if (browse.sort === "menu") return list.replaceChildren(...groups.map(([name, foods]) => type === "dining" && name ? split(name, "", rows(foods)) : h("div", { class: "stack" }, name && h("h3", {}, name), rows(foods))));
       const unique = [...new Map(groups.flatMap(([, foods]) => foods).filter((f) => f.per).map((f) => [f.id, f])).values()];
       const score = { ratio: (f) => -(core.proteinRatio(f.per) ?? 0), protein: (f) => -f.per.protein, calories: (f) => f.per.calories }[browse.sort];
       list.replaceChildren(rows(unique.sort((a, b) => score(a) - score(b))));
@@ -421,18 +447,18 @@ function menuSection(type) {
     showFoods();
     box.replaceChildren(...[
       shown !== today && h("p", {}, `Showing ${dayName(shown)}.${days.includes(today) ? "" : " Nothing is posted for today."}`) || "",
-      open.length > 0 && h("div", { class: "chips" }, open.map((p) => chip(p.name, p === place, () => { browse.place[type] = p.id; render(); }))),
+      open.length > 0 && h("div", { class: "chips big" }, open.map((p) => chip(p.name, p === place, () => { browse.place[type] = p.id; render(); }))),
       place ? h("div", { class: "chips" }, mealNames.map((m) => chip(m, m === browse.meal, () => { browse.meal = m; render(); }))) : h("p", { class: "muted" }, "Everything here is closed that day."),
       h("div", { class: "fields" }, pickDay, place && search, place && sort),
       place ? list : "",
-      h("small", {}, `Menus updated ${new Date(feed.index.generated).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. “Fits” marks food that gets you to today's protein target.`),
+      h("small", {}, `Menus updated ${new Date(feed.index.generated).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. “Fits” marks food that gets you to today's protein target.${state.plan ? " The line under each food is its share of your day's calories." : ""}`),
     ].filter(Boolean));
   }
 }
 
 function menuView() {
   const college = currentCollege();
-  return [h("div", { class: "row between" }, h("h1", {}, college ? `${college.emoji} ${college.name} dining` : "Dining halls"),
+  return [h("div", { class: "row between" }, h("h1", {}, college ? `${college.name} dining` : "Dining halls"),
     college && h("button", { class: "link", onclick: collegeSheet }, "Change college")), menuSection("dining")];
 }
 
@@ -468,18 +494,17 @@ function usdaSection() {
     logSheet({ id: food.id, name: food.name, ...options[0] }, { portions: options, note });
   }
   function show() {
-    results.replaceChildren(usda.busy ? h("p", { class: "muted" }, "Searching…")
+    results.replaceChildren(usda.busy ? h("div", { class: "loading", role: "status", "aria-label": "Searching" })
       : usda.error ? h("p", { class: "error" }, usda.error)
       : !usda.results ? "" : !usda.results.length ? h("p", {}, "No matches. Try fewer words, or enter the macros yourself.")
       : h("ul", { class: "foods" }, usda.results.map((food) => {
         const portion = food.portions[0];
         const shown = { name: food.name, per: portion ? core.perPortion(food.per100, portion.grams) : food.per100 };
-        return foodRow(shown, { detail: [food.brand, portion ? portion.label : "per 100 g, tap for portions"].filter(Boolean).join(" · "), onclick: () => choose(food) });
+        return foodRow(shown, { detail: [food.brand, portion ? portion.label : "per 100 g, tap for portions"].filter(Boolean).join(", "), onclick: () => choose(food) });
       })));
   }
   show();
-  return h("section", { class: "stack" },
-    h("h2", {}, "Chains and groceries"),
+  return split("Chains and groceries", "",
     h("form", { class: "row", onsubmit: (e) => { e.preventDefault(); search(input.value); } }, h("div", { style: { flex: "1 1 220px" } }, input), h("button", { class: "btn" }, "Search")),
     h("div", { class: "chips" }, CHAINS.map((name) => chip(name, usda.text === name, (e) => {
       for (const c of e.target.parentNode.children) c.setAttribute("aria-pressed", String(c === e.target));
@@ -501,12 +526,12 @@ function retailView() {
   }
   show();
   return [
-    h("h1", {}, "Retail and more"),
-    h("section", { class: "stack" }, h("h2", {}, "On campus"), menuSection("retail")),
+    h("h1", {}, "Retail"),
+    split("On campus", "", menuSection("retail")),
     usdaSection(),
-    h("section", { class: "stack" },
-      h("div", { class: "row between" }, h("h2", {}, "My foods"), h("button", { class: "btn", onclick: () => customSheet() }, "Enter macros")),
-      state.foods.length ? [find, mine] : h("p", { class: "muted" }, "Food you enter is kept here. You can also import a preset list under You.")),
+    split("My foods", "",
+      state.foods.length ? [find, mine] : h("p", { class: "muted" }, "Food you enter is kept here. You can also import a preset list under You."),
+      h("div", {}, h("button", { class: "btn", onclick: () => customSheet() }, "Enter macros"))),
   ];
 }
 
@@ -524,7 +549,7 @@ function lineChart(points) {
   const label = (tx, ty, text, anchor = "start") => svg("text", { x: tx, y: ty, "text-anchor": anchor }, text);
   return svg("svg", { class: "chart", viewBox: `0 0 ${w} ${height}`, role: "img", "aria-label": `Weight from ${values[0]} to ${values.at(-1)} pounds` },
     ...[high - 1, low + 1].flatMap((v) => [svg("line", { x1: 42, x2: w - 18, y1: y(v), y2: y(v), stroke: "var(--c-line)" }), label(0, y(v) + 4, v.toFixed(1))]),
-    svg("polyline", { points: points.map((p) => `${x(p)},${y(p.weight)}`).join(" "), fill: "none", stroke: "var(--c-accent-fill)", "stroke-width": 3.5, "stroke-linejoin": "round", "stroke-linecap": "round" }),
+    svg("polyline", { points: points.map((p) => `${x(p)},${y(p.weight)}`).join(" "), fill: "none", stroke: "var(--c-accent-fill)", "stroke-width": 3.5, "stroke-linejoin": "round" }),
     svg("circle", { cx: x(points.at(-1)), cy: y(values.at(-1)), r: 6, fill: "var(--c-accent-fill)" }),
     label(42, height - 4, dayName(points[0].day)), label(w - 18, height - 4, dayName(points.at(-1).day), "end"));
 }
@@ -542,7 +567,7 @@ function calorieChart() {
       const goal = base - (goals[i] / top) * 150;
       const tip = svg("title", {}, `${dayName(d)}: ${round(eaten[i])} calories`);
       return [
-        svg("rect", { x, y: base - bar, width: 32, height: bar, rx: 7, fill: "var(--c-accent-fill)" }, tip),
+        svg("rect", { x, y: base - bar, width: 32, height: bar, style: `animation-delay:${i * 25}ms` }, tip),
         ...(goals[i] ? [svg("line", { x1: x - 3, x2: x + 35, y1: goal, y2: goal, stroke: "var(--c-ink)", "stroke-width": 2.5 })] : []),
         (() => { const t = svg("text", { x: x + 16, y: 180, "text-anchor": "middle" }); t.textContent = core.parseDay(d).getDate(); return t; })(),
       ];
@@ -554,7 +579,7 @@ function progressView() {
   const latest = weights.at(-1);
   const year = new Date().getFullYear();
   const wrapped = core.yearInFood(state.log, year);
-  const rank = (pairs, unit) => h("ol", { class: "rank" }, pairs.map(([name, n]) => h("li", {}, h("span", {}, name), `${n} ${unit}${n === 1 ? "" : "s"}`, h("i", { style: { "--w": `${(n / pairs[0][1]) * 100}%` } }))));
+  const rank = (pairs, unit) => h("ol", { class: "rank" }, pairs.map(([name, n]) => h("li", {}, h("span", {}, name), `${n} ${unit}${n === 1 ? "" : "s"}`, meter(n / pairs[0][1]))));
   const days = [...new Set([...Object.keys(state.log), ...Object.keys(state.weights)])].sort().reverse().slice(0, 30);
   const byDay = new Map(weights.map((w) => [w.day, w]));
   const pounds = h("input", { type: "number", step: "any", min: 1, max: 2000, required: true, inputmode: "decimal", placeholder: latest ? latest.weight : "lb", "aria-label": "Weight in pounds" });
@@ -562,17 +587,17 @@ function progressView() {
   return [
     h("h1", {}, "Progress"),
     h("div", { class: "two" },
-      h("section", { class: "panel" }, h("h2", {}, "Weight"),
+      h("section", { class: "stack" }, h("h2", {}, "Weight"),
         latest && h("p", {}, h("strong", {}, `${latest.weight} lb`), weights.length > 1 ? `, ${Math.abs(latest.net).toFixed(1)} lb ${latest.net >= 0 ? "down" : "up"} since ${dayName(weights[0].day)}` : ""),
         weights.length > 1 && lineChart(weights),
         h("form", { class: "fields", onsubmit: (e) => { e.preventDefault(); state.weights[when.value] = +pounds.value; commit(); render(); toast("Weight saved."); } }, pounds, when, h("button", { class: "btn" }, "Save weight"))),
-      h("section", { class: "panel" }, h("h2", {}, "Last 14 days"), calorieChart(), h("small", {}, state.plan ? "Bars are calories eaten. Lines are your target." : "Bars are calories eaten."))),
-    h("section", { class: "panel" }, h("h2", {}, `Food Wrapped ${year}, so far`),
+      h("section", { class: "stack" }, h("h2", {}, "Last 14 days"), calorieChart(), h("small", {}, state.plan ? "Bars are calories eaten. Lines are your target." : "Bars are calories eaten."))),
+    split(`Food Wrapped ${year}`, "So far",
       wrapped.days ? [h("p", {}, `${wrapped.items} foods over ${wrapped.days} day${wrapped.days === 1 ? "" : "s"}, and ${round(wrapped.protein)}g of protein.`),
         h("div", { class: "two" }, wrapped.places.length > 0 && h("div", { class: "stack" }, h("h3", {}, "Where you ate most"), rank(wrapped.places, "meal")),
           h("div", { class: "stack" }, h("h3", {}, "What you ate most"), rank(wrapped.foods, "time")))]
         : h("p", { class: "muted" }, "Log some food and your year starts taking shape here.")),
-    days.length > 0 && h("section", { class: "panel" }, h("h2", {}, "Day by day"), h("div", { class: "scroll" }, h("table", {},
+    days.length > 0 && split("Day by day", "", h("div", { class: "scroll" }, h("table", {},
       h("thead", {}, h("tr", {}, ["Day", "Weight", "Lost", "Net", "Cal", "Fat", "Carbs", "Fiber", "Protein"].map((t) => h("th", {}, t)))),
       h("tbody", {}, days.map((d) => {
         const w = byDay.get(d);
@@ -584,9 +609,9 @@ function progressView() {
 
 // --- You: college, theme, plan, data ---
 
-function swatch({ name, colors: [p, s], note, pic }, pressed, onclick) {
-  return h("button", { type: "button", class: "swatch", "aria-pressed": String(pressed), onclick, style: { "--p": p, "--pi": inkOn(p), "--s": s } },
-    pic && h("span", { "aria-hidden": true }, pic), name, note && h("small", {}, note));
+function pick({ name, colors: [p, s], note }, pressed, onclick) {
+  return h("button", { type: "button", class: "pick", "aria-pressed": String(pressed), onclick, style: { "--p": p, "--pi": inkOn(p), "--s": s } },
+    h("b", {}, name), note && h("small", {}, note));
 }
 
 function chooseCollege(id, next) {
@@ -615,10 +640,10 @@ function collegeSheet({ first = false } = {}) {
   h("label", {}, "Second color", h("input", { type: "color", name: "two", value: state.otherCollege?.colors[1] || "#F2C14E" })),
   h("button", { class: "btn" }, "Use this college"));
   openDialog(h("div", { class: "sheet" },
-    h("div", {}, h("h2", { id: "dialog-title" }, first ? "Hungry? Pick your college." : "Pick your college"),
-      h("p", { class: "muted" }, "You'll get its menus, where they're connected, and its colors.")),
-    h("div", { class: "swatches" }, colleges.map((c) => swatch({ name: c.name, colors: c.colors, pic: c.emoji, note: c.provider ? "Live menus" : "Colors only" }, c.id === state.college, () => chooseCollege(c.id, next))),
-      swatch({ name: "Somewhere else", colors: ["#57534E", "#D6D3D1"], pic: "🎓", note: "Add yours" }, state.college === "other", () => { other.hidden = false; other.scrollIntoView({ block: "end" }); other.elements.name.focus(); })),
+    h("div", {}, h("h2", { id: "dialog-title" }, "Pick your college"),
+      h("p", { class: "muted" }, "For its menus and colors.")),
+    h("div", { class: "picks" }, colleges.map((c) => pick({ name: c.name, colors: c.colors, note: c.provider ? "Live menus" : "Colors only" }, c.id === state.college, () => chooseCollege(c.id, next))),
+      pick({ name: "Somewhere else", colors: ["#57534E", "#D6D3D1"], note: "Add yours" }, state.college === "other", () => { other.hidden = false; other.scrollIntoView({ block: "end" }); other.elements.name.focus(); })),
     other,
     h("button", { class: "link", onclick: next }, first ? "Skip for now" : "Cancel")), { wide: true });
 }
@@ -701,8 +726,8 @@ function connectSheet() {
 
 function youView() {
   const college = currentCollege();
-  const setTheme = (id) => { state.theme = id; commit(); render(); };
-  const themeSwatch = (t) => swatch({ ...t, note: t.dark ? "Dark" : "Light" }, t.id === state.theme, () => setTheme(t.id));
+  const setTheme = (id) => { state.theme = id; commit(); turn(render); };
+  const themePick = (t) => pick({ ...t, note: t.dark ? "Dark" : "Light" }, t.id === state.theme, () => setTheme(t.id));
   const custom = state.custom || { colors: ["#6D4AFF", "#B8F35A"], dark: false };
   const customForm = h("form", { class: "row", oninput: () => {
     const [one, two, dark] = customForm.elements;
@@ -746,23 +771,19 @@ function youView() {
   const plan = state.plan;
   return [
     h("h1", {}, "You"),
-    h("section", { class: "stack" },
-      h("h2", {}, "Theme"),
-      college ? [h("h3", {}, `${college.name} colors`), h("div", { class: "swatches" }, collegeThemes(college).map(themeSwatch)), h("h3", {}, "More themes")]
-        : h("p", {}, h("button", { class: "link", onclick: collegeSheet }, "Pick your college"), " to unlock its colors."),
-      h("div", { class: "swatches" }, THEMES.map(themeSwatch)),
-      h("h3", {}, "Make your own"), customForm),
-    h("div", { class: "two" },
-      h("section", { class: "panel" }, h("h2", {}, "College"), h("p", {}, college ? `${college.emoji} ${college.name}` : "Not chosen yet"), state.feed && h("small", {}, `Menus from ${state.feed}`),
+    split("Theme", "",
+      h("div", { class: "picks" }, college && collegeThemes(college).map(themePick), THEMES.map(themePick)),
+      h("h3", {}, "Your own colors"), customForm),
+      split("College", "", h("p", {}, college ? college.name : "Not chosen yet"), state.feed && h("small", {}, `Menus from ${state.feed}`),
         h("div", { class: "row" }, h("button", { class: "btn", onclick: collegeSheet }, college ? "Change" : "Choose"), h("button", { class: "btn quiet", onclick: connectSheet }, "Connect a menu"))),
-      h("section", { class: "panel" }, h("h2", {}, "Daily targets"),
+      split("Daily targets", "",
         plan ? h("p", {}, `${round(plan.weekday)} calories on weekdays, ${round(plan.weekend)} on weekends. ${round(plan.protein)}g protein, ${round(plan.fiber)}g fiber, ${plan.fatPercent}% fat, ${plan.carbPercent}% carbs.`) : h("p", {}, "Not set yet"),
         h("div", {}, h("button", { class: "btn", onclick: planSheet }, plan ? "Change" : "Set targets"))),
-      h("section", { class: "panel" }, h("h2", {}, "Food search key"),
+      split("Food search key", "",
         h("p", {}, "Chain and grocery search shares a key that allows only a few searches an hour. A free one of your own allows 1,000. ", h("a", { href: "https://fdc.nal.usda.gov/api-key-signup", target: "_blank", rel: "noopener" }, "Get a key from USDA")),
         h("form", { class: "row", onsubmit: (e) => { e.preventDefault(); state.usdaKey = e.target.elements[0].value.trim(); commit(); toast("Key saved."); } },
           h("div", { style: { flex: "1 1 180px" } }, h("input", { "aria-label": "USDA key", autocomplete: "off", value: state.usdaKey })), h("button", { class: "btn" }, "Save"))),
-      h("section", { class: "panel" }, h("h2", {}, "Your data"),
+      split("Your data", "",
         h("p", {}, "Everything you log stays in this browser. Nobody else can see it, and it won't appear on your other devices. Download a backup to move it or keep it safe."),
         h("div", { class: "row" },
           h("button", { class: "btn", onclick: () => {
@@ -773,7 +794,7 @@ function youView() {
           } }, "Download backup"),
           h("button", { class: "btn quiet", onclick: () => backup.click() }, "Restore backup"),
           h("button", { class: "btn quiet", onclick: () => presets.click() }, "Import preset CSV"),
-          h("button", { class: "link", onclick: () => confirmErase(replaceState) }, "Erase everything")), backup, presets)),
+          h("button", { class: "link", onclick: () => confirmErase(replaceState) }, "Erase everything")), backup, presets),
     h("small", {}, "Not affiliated with any college, restaurant or Nutrislice. Menus and nutrition come from each college and can be wrong, so ask dining staff about allergies."),
   ];
 }
@@ -787,25 +808,30 @@ function confirmErase(replaceState) {
 // --- Pages ---
 
 const PAGES = {
-  today: ["🍽️", "Today", todayView], menu: ["🧑‍🍳", "Menus", menuView], retail: ["🛍️", "Retail", retailView],
-  progress: ["📈", "Progress", progressView], you: ["🎨", "You", youView],
+  today: ["Today", todayView], menu: ["Menus", menuView], retail: ["Retail", retailView],
+  progress: ["Progress", progressView], you: ["You", youView],
 };
 const route = () => (PAGES[location.hash.slice(1)] ? location.hash.slice(1) : "today");
 
 function render() {
   applyTheme();
   const page = route();
-  $("#nav").replaceChildren(h("span", { class: "brand" }, `${currentCollege()?.emoji || "🍽️"} Macro Tracker`),
-    ...Object.entries(PAGES).map(([id, [pic, name]]) => h("a", { href: `#${id}`, "aria-current": id === page && "page" }, h("span", { "aria-hidden": true }, pic), name)));
-  $("#main").replaceChildren(...PAGES[page][2]().filter(Boolean));
-  document.title = `${PAGES[page][1]} · Macro Tracker`;
+  $("#nav").replaceChildren(h("span", { class: "brand" }, "Macro Tracker"),
+    ...Object.entries(PAGES).map(([id, [name]]) => h("a", { href: `#${id}`, "aria-current": id === page && "page" }, name, id === page && h("i", { class: "mark" }))));
+  $("#main").replaceChildren(...PAGES[page][1]().filter(Boolean));
+  document.title = `${PAGES[page][0]} · Macro Tracker`;
+}
+
+/** Run a change that redraws the page, with a transition where there can be one. */
+function turn(change) {
+  if (still() || !document.startViewTransition) return change();
+  document.startViewTransition(change).ready.catch(() => {}); // a skipped transition still makes the change
 }
 
 addEventListener("hashchange", () => {
   if (!PAGES[location.hash.slice(1)] && location.hash) return; // the skip link
   if (route() === "today") day = core.isoDay();
-  render();
-  scrollTo(0, 0);
+  turn(() => { render(); scrollTo(0, 0); });
 });
 // Another tab saved: take its data rather than overwrite it later.
 addEventListener("storage", (e) => {

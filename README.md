@@ -2,8 +2,8 @@
 
 **Website: https://spikemendan.github.io/macro-tracker/**
 
-See what your college's dining halls and campus shops are serving, put it on your
-plate, and watch your macros fill up. There's also a [command line version](#command-line)
+See what your college's dining halls and campus shops are serving, log it,
+and watch your day fill up. There's also a [command line version](#command-line)
 for Purdue.
 
 ## Website
@@ -27,17 +27,16 @@ add an entry to [site/colleges.json](site/colleges.json):
 
 ```json
 {
-  "id": "example", "name": "Example State", "team": "Otter", "emoji": "🦦",
-  "colors": ["#004B87", "#FFC72C"], "pattern": "waves",
+  "id": "example", "name": "Example State", "team": "Otter",
+  "colors": ["#004B87", "#FFC72C"],
   "timezone": "America/New_York", "provider": "nutrislice", "host": "something",
   "dining": ["north-hall", "south-hall"]
 }
 ```
 
 `dining` lists the dining halls by the name in their menu page's address.
-Everything else counts as retail. `skip` hides a location. Patterns are `tracks`,
-`stripes`, `check`, `waves`, `dots` and `grid`. Leave out `provider` to add only
-the colors.
+Everything else counts as retail. `skip` hides a location. Leave out
+`provider` to add only the colors.
 
 **If it has its own API,** add a function to `PROVIDERS` in
 [macro_tracker/site_data.py](macro_tracker/site_data.py). The Purdue one is an example.
