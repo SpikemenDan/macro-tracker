@@ -74,17 +74,35 @@ export function clean(raw) {
 
 export function load() {
   const text = localStorage.getItem(KEY);
-  if (!text) return fresh();
+  if (!text) {
+    setBase(null); // or everything missing would look deleted
+    return fresh();
+  }
   try {
     return clean(JSON.parse(text));
   } catch {
     localStorage.setItem(`${KEY}-unreadable`, text); // don't overwrite what we couldn't read
+    setBase(null);
     return fresh();
   }
 }
 export const save = (state) => localStorage.setItem(KEY, JSON.stringify(state));
 export function erase() {
   for (const key of [KEY, `${KEY}-colors`, `${KEY}-unreadable`, `${KEY}-menus`]) localStorage.removeItem(key);
+  save(fresh());
+}
+
+/** What this browser last agreed with the account: { uid, revs, flat }, or null. */
+export function getBase() {
+  try {
+    return JSON.parse(localStorage.getItem(`${KEY}-synced`));
+  } catch {
+    return null;
+  }
+}
+export function setBase(base) {
+  if (base) localStorage.setItem(`${KEY}-synced`, JSON.stringify(base));
+  else localStorage.removeItem(`${KEY}-synced`);
 }
 
 // --- Menus ---

@@ -26,8 +26,8 @@ The plan is a year-end "Food Wrapped".
 - `macro_tracker/cli.py`: argument parsing and printing only
 - `macro_tracker/nutrislice.py`: client for Nutrislice colleges
 - `macro_tracker/site_data.py`: saves menus as JSON; its docstring defines the feed format
-- `site/`: the website. Plain ES modules, no build step. The only dependency is
-    MapLibre, loaded from a CDN with a pinned version and hash when the map opens.
+- `site/`: the website. Plain ES modules, no build step. The dependencies load
+    from CDNs only when needed: MapLibre for the map and Firebase for accounts.
   - `colleges.json`: two colors, place and menu provider for each college
   - `js/core.js`: macro logic, free of page and network code. Keep it matching
     `plan.py`, `targets.py` and `presets.py`.
@@ -38,9 +38,13 @@ The plan is a year-end "Food Wrapped".
     Labels, headings and buttons are in title case. Full sentences aren't.
   - `js/data.js`: localStorage, menu feeds, USDA search, saved chain menus
   - `js/map.js`: the map, its places (from the map tiles) and place search
+  - `js/sync.js`: merges one person's data across devices, free of page and network code
+  - `js/account.js`: Google sign-in and syncing through Firebase
+  - `js/firebase.js`: the Firebase project's public settings, or null for no sign-in
   - `js/app.js`: pages and dialogs. Build elements with `h()`, never `innerHTML`:
     menu and backup text is untrusted.
 - `.github/workflows/site.yml`: tests, saves menus, deploys. Runs on push and twice a day.
+- `firestore.rules`: who can read and change account data
 - `tests/fixtures/`: real API responses, trimmed
 
 ## Rules
@@ -64,6 +68,13 @@ The plan is a year-end "Food Wrapped".
   location in the background. Location is never sent anywhere or saved, only visits.
 - Chain menus come from USDA's SR Legacy data, where names are in capitals, such as
   "TACO BELL, Nachos". They cover about 20 US chains and are several years old.
+- Signing in is optional. The browser's copy is always the working one, and `sync.js`
+  merges it with the account three ways, using the last agreed copy as the base. If saved
+  data is missing or unreadable, `data.js` drops that base, or it would look deleted.
+- An account is `users/{uid}`, an index of revisions, plus `parts/`: `main`, `foods-0`
+  to `foods-7`, `visits-YYYY`, `log-YYYY-MM`. A new kind of part needs a change in
+  `firestore.rules`, which the owner pastes into the Firebase console by hand.
+- To test accounts, run the Firebase emulators and add `emulator: true` to `CONFIG`.
 - The website's log is in localStorage and separate from the command line's database.
 
 ## Purdue menu API
@@ -126,7 +137,5 @@ The tracker follows its logic (Google Sheets, checked 2026-12-19):
 
 1. "Best plate" suggestions from today's menu that fit the remaining macros
 2. The full Food Wrapped (Progress shows a first version)
-3. Accounts with Google sign-in, to sync between devices. Needs a hosted database,
-   which only the owner can create.
-4. More colleges
-5. Maybe: a workout tracker
+3. More colleges
+4. Maybe: a workout tracker

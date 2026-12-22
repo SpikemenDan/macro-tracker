@@ -20,7 +20,7 @@ for Purdue.
   Dame, Vanderbilt and Illinois (The Dish only), refreshed twice a day, and themes in
   your college's colors
 
-Your log, visits and location stay in your browser. Use You > Download Backup to move it or keep it safe.
+Your log and visits stay in your browser unless you sign in. Your location is never saved. Use You > Download Backup to move it or keep it safe.
 
 Restaurant and grocery search uses a shared USDA key that allows about 10 searches an
 hour. For 1,000 an hour, get a [free key](https://fdc.nal.usda.gov/api-key-signup)
@@ -50,6 +50,23 @@ the campus's latitude and longitude. Leave out `provider` to add only the colors
 **If you host the menus yourself,** publish files in the format described at the top
 of `site_data.py`, over HTTPS with `Access-Control-Allow-Origin: *`. Then use
 You > Connect a Menu.
+
+### Turn on Google sign-in
+
+Accounts let a log follow someone between devices. They're off until
+[site/js/firebase.js](site/js/firebase.js) names a Firebase project. The free plan is enough.
+
+1. At [console.firebase.google.com](https://console.firebase.google.com), create a
+   project. It doesn't need Analytics.
+2. **Authentication > Get started > Google:** turn it on, choose a support email and save.
+3. **Authentication > Settings > Authorized domains:** add the site's domain, such as
+   `spikemendan.github.io`.
+4. **Firestore Database > Create database:** pick a location near you and production
+   mode. Then open **Rules**, replace what's there with [firestore.rules](firestore.rules)
+   and publish.
+5. **Project settings > General > Your apps:** add a web app, without Hosting. Copy the
+   `firebaseConfig` values into `CONFIG` in `site/js/firebase.js`. They aren't secret.
+   The rules are what protect the data.
 
 ### Run it on your computer
 
@@ -141,7 +158,6 @@ The tests run offline against saved API responses.
 
 - "Best plate" suggestions from today's menu that fit the remaining macros
 - The full year-end Food Wrapped
-- Accounts, so your log follows you between devices
 - More colleges
 - Maybe: a workout tracker
 

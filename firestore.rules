@@ -1,0 +1,27 @@
+rules_version = '2';
+
+// Paste into Firebase > Firestore Database > Rules. Each person can read and
+// change only what's under their own account.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function mine(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    match /users/{uid} {
+      allow get, delete: if mine(uid);
+      allow create, update: if mine(uid)
+        && request.resource.data.keys().hasOnly(['revs'])
+        && request.resource.data.revs is map
+        && request.resource.data.revs.size() < 1000;
+
+      match /parts/{part} {
+        allow get, delete: if mine(uid);
+        allow create, update: if mine(uid)
+          && part.matches('^(main|foods-[0-7]|visits-[0-9]{4}|log-[0-9]{4}-[0-9]{2})$')
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 1000000;
+      }
+    }
+  }
+}

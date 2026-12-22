@@ -1,5 +1,6 @@
 import * as core from "./core.js";
 import * as data from "./data.js";
+import * as accounts from "./account.js";
 import { commonFor } from "./foods.js";
 import { createMap, findPlace, isShop } from "./map.js";
 import { THEMES, collegeThemes, findTheme, inkOn, palette } from "./themes.js";
@@ -56,6 +57,7 @@ function commit() {
   } catch {
     toast("This browser couldn't save your data. Its storage may be full or turned off.");
   }
+  accounts.changed();
 }
 
 function paint({ scheme, ...colors }) {
@@ -833,7 +835,7 @@ function mapView() {
       found),
     atlas.box,
     h("div", {}, h("label", { class: "check" }, track, "Check Me in Automatically"),
-      h("small", {}, "Works while this page is open: stay about three minutes at a place and it's added. Your location and visits stay in this browser.")),
+      h("small", {}, "Works while this page is open: stay about three minutes at a place and it's added. Your location is never saved or sent, only your visits.")),
     h("section", { class: "split" }, h("div", { class: "side" }, title), nearby),
     split("Where You've Been", been.length ? `${been.length} Visit${been.length === 1 ? "" : "s"}` : "", been.length
       ? h("ul", { class: "foods" }, been.slice(0, 40).map((v) => spotRow(spotOf(v), visitTime(v.at))))
@@ -1040,6 +1042,67 @@ function progressView() {
   ].filter(Boolean);
 }
 
+// --- Account ---
+
+const { account } = accounts;
+const accountBox = h("div", { class: "stack" });
+
+function drawAccount() {
+  const say = (message) => message && toast(message);
+  const button = (text, work, kind = "btn") => h("button", { class: kind, onclick: async (e) => {
+    const pressed = e.currentTarget;
+    pressed.disabled = true;
+    say(await work());
+    pressed.disabled = false;
+  } }, text);
+  const { user, status, error, at } = account;
+  if (!user) {
+    return accountBox.replaceChildren(
+      h("p", {}, "Sign in to keep your log safe and see it on all your devices. What's already in this browser is added to your account."),
+      h("div", {}, button("Sign In with Google", accounts.signIn)));
+  }
+  if (status === "other") {
+    return accountBox.replaceChildren(
+      h("p", {}, `You're signed in as ${user.email}, but this browser holds a log from a different account.`),
+      h("div", { class: "row" }, button("Use My Account's Log", () => accounts.adopt({ keep: false })), button("Add This Log to Mine", () => accounts.adopt({ keep: true }), "btn quiet"), button("Sign Out", accounts.signOut, "link")),
+      h("small", {}, "Using your account's log removes the other one from this browser. Anything already synced stays in the other account."));
+  }
+  accountBox.replaceChildren(
+    h("p", {}, user.name ? `${user.name}, ${user.email}` : user.email),
+    h("small", { role: "status" }, status === "error" ? error : status === "syncing" ? "Syncing…" : `Synced at ${at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}.`),
+    h("div", { class: "row" }, h("button", { class: "btn quiet", onclick: signOutSheet }, "Sign Out"), button("Sync Now", accounts.sync, "btn quiet"), h("button", { class: "link", onclick: deleteAccountSheet }, "Delete Account")));
+}
+
+/** A window with a question and actions that may fail. Each action returns an error message or "". */
+function askSheet(title, text, actions) {
+  const error = h("p", { class: "error", role: "alert" });
+  const buttons = actions.map(([label, work, done], i) => h("button", { type: "button", class: i ? "btn quiet" : "btn", onclick: async () => {
+    for (const b of buttons) b.disabled = true;
+    error.textContent = await work();
+    for (const b of buttons) b.disabled = false;
+    if (error.textContent || account.user) return;
+    closeDialog();
+    toast(done);
+  } }, label));
+  openDialog(h("div", { class: "sheet" }, h("h2", { id: "dialog-title" }, title), h("p", {}, text), error,
+    h("div", { class: "row" }, buttons, h("button", { type: "button", class: "btn quiet", onclick: closeDialog }, "Cancel"))));
+}
+const signOutSheet = () => askSheet("Sign Out?", "Your log stays in your account either way. On a shared computer, clear it from this browser too.", [
+  ["Sign Out", () => accounts.signOut(), "Signed out. Your log is still in this browser."],
+  ["Sign Out and Clear", () => accounts.signOut({ clear: true }), "Signed out and cleared this browser."],
+]);
+const deleteAccountSheet = () => askSheet("Delete Your Account?", "This permanently deletes your account and everything stored in it. The copy in this browser stays. Google will ask you to sign in once more to confirm.", [
+  ["Delete Account", () => accounts.remove(), "Your account was deleted. Your log is still in this browser."],
+]);
+
+let stale = false; // synced data arrived while someone was busy
+function receive(next) {
+  Object.assign(state, next);
+  stale = $("#dialog").open || $("#main").contains(document.activeElement?.closest("input, select"));
+  if (!stale) render();
+}
+$("#dialog").addEventListener("close", () => stale && render());
+
 // --- You: college, theme, plan, data ---
 
 function pick({ name, colors: [p, s], note }, pressed, onclick) {
@@ -1071,7 +1134,8 @@ function welcomeSheet() {
     h("div", { class: "stack" }, h("h2", { id: "dialog-title" }, "Track What You Eat, Anywhere"),
       h("p", {}, "Log food from restaurants, groceries or your own kitchen, and watch your day fill up."),
       h("p", { class: "muted" }, "In college? Add your campus to see what its dining halls are serving.")),
-    h("div", { class: "row" }, h("button", { class: "btn", onclick: planSheet }, "Get Started"), h("button", { class: "btn quiet", onclick: () => collegeSheet({ first: true }) }, "Add My Campus"))));
+    h("div", { class: "row" }, h("button", { class: "btn", onclick: planSheet }, "Get Started"), h("button", { class: "btn quiet", onclick: () => collegeSheet({ first: true }) }, "Add My Campus"),
+      accounts.available && h("button", { class: "link", onclick: () => { closeDialog(); location.hash = "you"; } }, "I Have an Account"))));
 }
 
 function collegeSheet({ first = false } = {}) {
@@ -1304,8 +1368,13 @@ function youView() {
     toast("Backup restored.", () => replaceState(old));
   });
   const plan = state.plan;
+  if (accounts.available) {
+    accounts.prepare().catch(() => {}); // ready before the button is pressed
+    drawAccount();
+  }
   return [
     h("h1", {}, "You"),
+    accounts.available && split("Account", "Optional", accountBox),
     split("Theme", "",
       h("div", { class: "picks" }, college && collegeThemes(college).map(themePick), THEMES.map(themePick)),
       h("h3", {}, "Your Own Colors"), customForm),
@@ -1320,7 +1389,8 @@ function youView() {
         h("form", { class: "row", onsubmit: (e) => { e.preventDefault(); state.usdaKey = e.target.elements[0].value.trim(); commit(); toast("Key saved."); } },
           h("div", { style: { flex: "1 1 180px" } }, h("input", { "aria-label": "USDA key", autocomplete: "off", value: state.usdaKey })), h("button", { class: "btn" }, "Save"))),
       split("Your Data", "",
-        h("p", {}, "Everything you log, and everywhere you check in, stays in this browser. Nobody else can see it, and it won't appear on your other devices. Download a backup to move it or keep it safe."),
+        h("p", {}, account.user ? "What you log, your settings and where you check in are kept in this browser and in your account. Your food search key stays in this browser."
+          : "Everything you log, and everywhere you check in, stays in this browser. Nobody else can see it, and it won't appear on your other devices. Download a backup to move it or keep it safe."),
         h("div", { class: "row" },
           h("button", { class: "btn", onclick: () => {
             const { usdaKey, ...rest } = state;
@@ -1337,7 +1407,7 @@ function youView() {
 
 function confirmErase(replaceState) {
   openDialog(h("div", { class: "sheet" }, h("h2", { id: "dialog-title" }, "Erase Everything?"),
-    h("p", {}, "This deletes your food log, visits, weights, targets and saved foods from this browser. It can't be undone unless you have a backup."),
+    h("p", {}, `This deletes your food log, visits, weights, targets and saved foods from this browser${account.user ? ", your account and your other devices" : ""}. It can't be undone unless you have a backup.`),
     h("div", { class: "row" }, h("button", { class: "btn", onclick: () => { data.erase(); replaceState(data.load()); closeDialog(); toast("Everything was erased."); } }, "Erase Everything"), h("button", { class: "btn quiet", onclick: closeDialog }, "Keep My Data"))));
 }
 
@@ -1354,6 +1424,7 @@ function route() {
 }
 
 function render() {
+  stale = false;
   applyTheme();
   const page = route();
   if (page !== "map") unfollow();
@@ -1389,6 +1460,14 @@ $(".skip").addEventListener("click", (e) => { e.preventDefault(); $("#main").foc
 try {
   paint(JSON.parse(localStorage.getItem("macro-tracker-colors")) || { scheme: "light" });
 } catch { /* no saved colors */ }
+let signedIn = null;
+accounts.start({ onstate: receive, onstatus: () => {
+  if (route() !== "you") return;
+  // Other parts of the page mention the account too, so redraw it all when that changes.
+  if (signedIn !== account.user?.uid && !$("#dialog").open) render();
+  else drawAccount();
+  signedIn = account.user?.uid;
+} });
 colleges = await data.loadColleges().catch(() => []);
 render();
-if (!state.college && !state.plan && !Object.keys(state.log).length) welcomeSheet();
+if (!accounts.remembered() && !state.college && !state.plan && !Object.keys(state.log).length) welcomeSheet();

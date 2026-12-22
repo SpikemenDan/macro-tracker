@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as core from "../site/js/core.js";
+import { exchange, flatten, merge, unflatten } from "../site/js/sync.js";
 import { COMMON, commonFor } from "../site/js/foods.js";
 import { clean } from "../site/js/data.js";
 import { THEMES, collegeThemes, contrast, findTheme, palette } from "../site/js/themes.js";
@@ -170,6 +171,81 @@ test("backups keep good data and drop the rest", () => {
   assert.deepEqual(kept.pins, [pin]);
   assert.deepEqual(kept.meals, { ...core.usualMeals(), Brunch: [0, 6] });
   assert.throws(() => clean([]));
+});
+
+// Stands in for Firestore: one account's documents.
+function fakeAccount() {
+  const docs = {};
+  const reads = [];
+  const transact = async (work) => {
+    const writes = {};
+    const result = await work(async (name) => { reads.push(name); return docs[name] && structuredClone(docs[name]); }, (name, value) => (writes[name] = value));
+    Object.assign(docs, structuredClone(writes));
+    return { result, wrote: Object.keys(writes) };
+  };
+  return { docs, reads, transact };
+}
+/** A browser that syncs with an account. */
+function device(cloud, state) {
+  const me = { state: clean(state), base: null, wrote: [] };
+  me.sync = async () => {
+    const run = (work) => cloud.transact(work).then(({ result, wrote }) => { me.wrote = wrote; return result; });
+    me.base = await exchange(run, "u", flatten(me.state), me.base);
+    me.state = clean(unflatten(me.base.flat));
+  };
+  return me;
+}
+const ate = (key, name) => ({ key, id: "", name, serving: "", servings: 1, per: food(100, 5), meal: "Lunch", place: "" });
+
+test("flattening keeps everything that follows the account", () => {
+  const visit = { key: "v", spot: "s", name: "Cafe", kind: "", lat: 1, lon: 2, at: "2026-12-20T09:00" };
+  const f = { id: "same", name: "A", serving: "", per: food(1, 1) };
+  const state = clean({ log: { "2026-12-20": [ate("a", "Rice"), ate("b", "Eggs")] }, weights: { "2026-12-20": 170 }, foods: [f, { ...f, name: "B" }], visits: [visit], feed: "https://example.com/", usdaKey: "secret", track: true });
+  const back = clean(unflatten(flatten(state)));
+  assert.deepEqual(back, { ...state, usdaKey: "", track: false });
+});
+
+test("two devices' changes both survive", async () => {
+  const cloud = fakeAccount();
+  const phone = device(cloud, { log: { "2026-12-20": [ate("a", "Rice")] }, theme: "one" });
+  const laptop = device(cloud, { log: { "2026-12-20": [ate("b", "Eggs")] }, weights: { "2026-12-20": 170 } });
+  await phone.sync();
+  await laptop.sync();
+  await phone.sync();
+  assert.deepEqual(phone.state.log["2026-12-20"].map((e) => e.name).sort(), ["Eggs", "Rice"]);
+  assert.equal(laptop.state.theme, "one"); // a new device takes the account's settings, not its own defaults
+  assert.equal(phone.state.weights["2026-12-20"], 170);
+
+  phone.state.log = {}; // deletes both
+  laptop.state.log["2026-12-20"].find((e) => e.key === "b").servings = 3; // while this one is edited
+  await phone.sync();
+  await laptop.sync();
+  await phone.sync();
+  assert.deepEqual(phone.state.log["2026-12-20"].map((e) => [e.name, e.servings]), [["Eggs", 3]]);
+  assert.deepEqual(flatten(phone.state), flatten(laptop.state));
+});
+
+test("a sync with nothing new reads one document and writes none", async () => {
+  const cloud = fakeAccount();
+  const phone = device(cloud, { log: { "2026-11-20": [ate("a", "Rice")], "2026-12-20": [ate("b", "Eggs")] } });
+  await phone.sync();
+  assert.deepEqual(phone.wrote.sort(), ["", "log-2026-11", "log-2026-12", "main"]);
+  cloud.reads.length = 0;
+  await phone.sync();
+  assert.deepEqual([cloud.reads, phone.wrote], [[""], []]);
+  phone.state.log["2026-12-20"].push(ate("c", "Beans"));
+  await phone.sync();
+  assert.deepEqual(phone.wrote.sort(), ["", "log-2026-12"]);
+});
+
+test("a deleted account doesn't delete the device's log", async () => {
+  const cloud = fakeAccount();
+  const phone = device(cloud, { weights: { "2026-12-20": 170 } });
+  await phone.sync();
+  for (const name of Object.keys(cloud.docs)) delete cloud.docs[name];
+  await assert.rejects(phone.sync(), { code: "gone" });
+  assert.equal(phone.state.weights["2026-12-20"], 170);
+  assert.deepEqual(merge({ a: 1 }, {}, { a: 1, b: 2 }), { b: 2 });
 });
 
 test("every theme's text is readable", () => {
